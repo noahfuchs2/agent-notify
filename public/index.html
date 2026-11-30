@@ -1,38 +1,45 @@
 <!doctype html>
 <html lang="de">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111827">
-  <title>Agent Notify · Verbindungstest</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #0b1020; color: #e8edf7; font: 16px/1.65 system-ui, sans-serif; padding: 24px; }
-    main { width: 100%; max-width: 640px; padding: clamp(24px, 6vw, 48px); border: 1px solid #303b53; border-radius: 24px; background: #131c30; }
-    .label { color: #92e6c3; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.15; letter-spacing: -.04em; margin: 16px 0; }
-    p, li { color: #bbc7dc; }
-    ol { padding-left: 22px; }
-    li { margin: 10px 0; }
-    code { color: #e8edf7; overflow-wrap: anywhere; }
-    a { color: #92e6c3; }
-    .button { display: inline-block; margin-top: 12px; padding: 12px 20px; border-radius: 10px; background: #92e6c3; color: #0b1020; font-weight: 700; text-decoration: none; }
-    a:focus-visible { outline: 3px solid white; outline-offset: 5px; }
-    footer { border-top: 1px solid #303b53; margin-top: 32px; padding-top: 20px; color: #bbc7dc; font-size: 14px; }
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Agent Notify</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#e8edf7;font:16px/1.6 system-ui;padding:28px}main{max-width:680px;margin:3vh auto;background:#131c30;border:1px solid #303b53;border-radius:24px;padding:32px}h1{line-height:1.15}p,small{color:#bbc7dc}label{display:block;margin-top:18px}input,textarea,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid #53617c;background:#0b1020;color:inherit}button{margin-top:18px;background:#92e6c3;color:#0b1020;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:wait}a{color:#92e6c3}pre{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #53617c;padding-top:20px}summary{cursor:pointer}code{overflow-wrap:anywhere}
+</style>
 </head>
-<body>
-  <main>
-    <span class="label">Agent Notify / Schritt 01</span>
-    <h1>Erst verbinden.<br>Dann benachrichtigen.</h1>
-    <p>Dieses Starter-Projekt prüft, ob dein Agent die öffentliche Vercel-Adresse erreichen kann. Noch keine Telegram-Nachrichten, keine Secrets, keine gespeicherten Daten.</p>
-    <ol>
-      <li>Öffne den Test-Endpunkt. Die erwartete Antwort ist <code>OK</code>.</li>
-      <li>Teile die öffentliche URL inklusive <code>/api/ping</code> mit deinem Agenten.</li>
-      <li>Teste den Zugriff durch den Agenten, bevor wir Start, Ende und Telegram ergänzen.</li>
-    </ol>
-    <a class="button" href="/api/ping">Verbindungstest öffnen →</a>
-    <footer>Der öffentliche Ping bestätigt nur die Erreichbarkeit. Er ist noch kein Nachweis für zuverlässige Benachrichtigungen.</footer>
-  </main>
-</body>
-</html>
+<body><main>
+<small>AGENT NOTIFY / TELEGRAM</small><h1>Start. Ende.<br>Nachricht aufs Handy.</h1>
+<p>Die Dauer umfasst die gesamte Zeit zwischen den beiden Aufrufen. Trage zuerst die serverseitigen Secrets auf Vercel ein. <a href="/api/ping">Ping testen</a></p>
+<form id="notify">
+<label for="key">Zugriffsschlüssel (NOTIFY_ACCESS_KEY)</label><input id="key" type="password" autocomplete="off" required minlength="32">
+<label for="task">Aufgabe</label><input id="task" maxlength="200" required value="Telegram-Verbindung testen">
+<button id="start" type="submit">Start senden</button>
+<label for="receipt">Signierter Start-Beleg</label><textarea id="receipt" rows="3" placeholder="Wird beim Start automatisch eingesetzt; bei Bedarf kopieren."></textarea>
+<label for="summary">Zusammenfassung (bitte zwei kurze Sätze)</label><textarea id="summary" maxlength="1200" rows="3">Der Verbindungstest ist abgeschlossen. Start, Ende und die Gesamtdauer wurden getestet.</textarea>
+<button id="end" type="button">Ende senden</button>
+</form>
+<pre id="result" role="status" aria-live="polite">Bereit für deinen Test.</pre>
+<details><summary>Hinweise zur Zuverlässigkeit</summary><p>Schlüssel und Beleg werden nicht dauerhaft im Browser gespeichert. Beim Neuladen gehen sie verloren. Wiederholte Aufrufe können doppelte Nachrichten erzeugen; ein Timeout bedeutet nicht sicher, dass keine Nachricht versendet wurde. Es gibt keine Hintergrundüberwachung und keine garantierte End-Meldung bei einem Agenten-Abbruch.</p></details>
+</main>
+<script type="module">
+const el = id => document.getElementById(id);
+async function send(event) {
+  if (!el('key').reportValidity()) return;
+  if (event === 'start' && !el('task').reportValidity()) return;
+  el('start').disabled = el('end').disabled = true;
+  el('result').textContent = 'Wird gesendet …';
+  try {
+    const response = await fetch('/api/notify', {
+      method: 'POST', headers: {'Content-Type':'application/json', Authorization:`Bearer ${el('key').value}`},
+      body: JSON.stringify({event, task:el('task').value, receipt:el('receipt').value.trim(), summary:el('summary').value}),
+    });
+    const text = await response.text();
+    const receipt = text.match(/^receipt=(.+)$/m);
+    if (receipt) el('receipt').value = receipt[1];
+    el('result').textContent = `HTTP ${response.status}\n${text}`;
+  } catch { el('result').textContent = 'Netzwerkfehler. Versandstatus unklar; eine Wiederholung kann eine doppelte Nachricht erzeugen.'; }
+  finally { el('start').disabled = el('end').disabled = false; }
+}
+el('notify').addEventListener('submit', event => {event.preventDefault(); send('start');});
+el('end').addEventListener('click', () => send('end'));
+</script></body></html>

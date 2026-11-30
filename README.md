@@ -1,48 +1,95 @@
 # Agent Notify
 
-Minimaler Vercel-Starter für den ersten Erreichbarkeitstest. Ohne Framework,
-Laufzeit-Abhängigkeiten, Datenbank oder Secrets.
+Dependency-free Vercel-App für Telegram-Start-/Endmeldungen und die gesamte
+verstrichene Zeit dazwischen. Mit deutscher Testoberfläche und signierten
+Start-Belegen; ohne Datenbank oder GitHub Actions.
 
-## Auf Vercel deployen
+## Deployment und Einrichtung
 
-1. Dieses Repository in Vercel als neues Projekt importieren.
-2. Framework Preset: **Other**. Die `vercel.json` legt `public` als
-   Output-Verzeichnis fest. Kein Build Command erforderlich.
-3. Node.js **24.x** verwenden (auch in `package.json` angegeben).
-4. Deployen. Es sind **keine Environment Variables** nötig.
-5. `https://DEINE-DOMAIN/api/ping` öffnen: Erwartet werden HTTP 200 und `OK`.
-6. Diese öffentliche Ping-URL im Agenten-Chat teilen, damit der Zugriff aus
-   dessen Web-Werkzeug getestet werden kann.
+1. In Vercel importieren: Framework **Other**, kein Build Command, Node **24.x**.
+   `vercel.json` legt `public` als Output-Verzeichnis fest.
+2. Einen Telegram-Bot über BotFather erstellen. Den privaten Chat mit dem Bot
+   öffnen und **Start** drücken. Die eigene Chat-ID z. B. privat über die
+   Telegram-Bot-API `getUpdates` ermitteln. Bot-Token nicht auf fremden Webseiten
+   zur Chat-ID-Ermittlung eingeben.
+3. In Vercel unter Settings → Environment Variables eintragen:
 
-Deployment Protection darf den anonymen Zugriff auf diesen Test-Deploy nicht
-blockieren. Nutze dafür ggf. ein separates öffentliches Test-Projekt; schalte
-nicht pauschal den Schutz anderer, vertraulicher Deployments ab.
+   | Variable | Zweck |
+   | --- | --- |
+   | `TELEGRAM_BOT_TOKEN` | Token von BotFather |
+   | `TELEGRAM_CHAT_ID` | Empfänger, als String (auch negative Gruppen-IDs möglich) |
+   | `NOTIFY_ACCESS_KEY` | Zufälliger Schlüssel, mindestens 32 Zeichen |
+   | `ALLOW_AGENT_GET` | Standard `false`; optional `true`, siehe unten |
 
-## Enthalten
+   Schlüssel lokal erzeugen: `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+   `.env.example` enthält nur Platzhalter; lokale `.env`-Dateien sind ignoriert.
+4. Nach dem Setzen/Ändern der Variablen **neu deployen**. Passende Umgebung
+   (Production/Preview) auswählen. Keine Zugangsdaten ins Repository schreiben.
+5. Startseite öffnen, Zugriffsschlüssel ins Passwortfeld eintragen, **Start
+   senden**, etwas warten, dann **Ende senden**. Zwei Nachrichten sollten ankommen.
+   Die Seite merkt sich Schlüssel und Beleg nur bis zum Neuladen.
 
-- `/`: statische deutsche Anleitung mit Link zum Test.
-- `GET /api/ping`: Textantwort `OK`, ohne Caching oder Seiteneffekte.
-- `HEAD /api/ping`: gleiche Header, kein Body.
-- Andere Methoden: HTTP 405.
+Der Ping und ggf. Agenten-GET müssen ohne Vercel-Login erreichbar sein. Nicht
+pauschal den Schutz anderer vertraulicher Projekte abschalten.
 
-## Tests
+## API
 
-```sh
-npm test
+- `GET /api/ping`: öffentliches `OK`, ohne Seiteneffekte.
+- `POST /api/notify`: `Authorization: Bearer <NOTIFY_ACCESS_KEY>` und JSON-Body.
+- Start: `{"event":"start","task":"Kurzbeschreibung"}` (max. 200 Zeichen).
+- Antwort: Text mit `OK startedAt=…` und `receipt=…` auf eigener Zeile.
+- Ende: `{"event":"end","receipt":"BELEG","summary":"Satz eins. Satz zwei."}`.
+  Zusammenfassung max. 1200 Zeichen; zwei Sätze sind eine Agenten-Konvention,
+  keine automatische sprachliche Prüfung.
+- End-Antwort: `OK durationMs=…` und `endedAt=…`.
+- Fehler: 400 ungültige Eingabe/Beleg, 401 falscher Schlüssel, 405 Methode,
+  503 fehlende Konfiguration, 502 Telegram fehlgeschlagen oder Versand unklar.
+
+Der Server signiert Startzeit, Aufgabe und ID mit HMAC-SHA256. Belege gelten
+maximal sieben Tage. Beide Zeitpunkte werden vor dem jeweiligen Telegram-Aufruf
+erfasst. Gemessen wird verstrichene Gesamtzeit einschließlich Wartezeiten, nicht
+aktive Rechenzeit. Schlüsselrotation macht alte Belege ungültig.
+
+## Optionaler GET-Modus für eingeschränkte Agenten-Webwerkzeuge
+
+**Bewusster Kompromiss, nicht der bevorzugte API-Weg.** Erst mit
+`ALLOW_AGENT_GET=true` akzeptiert `/api/notify` GET mit diesen URL-Parametern:
+
+```text
+/api/notify?event=start&key=ZUGRIFFSSCHLUESSEL&task=URL_KODIERTE_AUFGABE
+/api/notify?event=end&key=ZUGRIFFSSCHLUESSEL&receipt=START_BELEG&summary=URL_KODIERTE_ZWEI_SAETZE
 ```
 
-Die Handler-Tests laufen mit dem eingebauten Node-Test-Runner ohne Installation
-von Abhängigkeiten. Für eine lokale Vercel-Vorschau optional `npx vercel dev`
-verwenden; dafür sind Vercel-Projektverknüpfung und ggf. Anmeldung nötig.
+Alle Werte korrekt URL-kodieren. Dieser Zugriffsschlüssel ist **nicht** der
+Telegram-Bot-Token. Dennoch ist er ein Secret und erlaubt Versand an deinen Chat.
+URLs können in Chat-/Tool-Verläufen, Proxy-/Server-Logs und Browserhistorien
+landen. Nur für ein privates Testprojekt verwenden, nicht öffentlich teilen;
+nach dem Test Schlüssel rotieren und den GET-Modus möglichst deaktivieren.
+Link-Scanner, Prefetcher oder wiederholte Werkzeugaufrufe können Nachrichten
+auslösen. HEAD hat absichtlich keine Seiteneffekte und wird abgewiesen.
 
-## Nächster Schritt
+Für den nächsten Agenten-Test zuerst den Browser-Test durchführen. Dann, nur
+wenn dieser Kompromiss akzeptiert ist, GET aktivieren und eine URL mit einem
+separaten, kurzlebigen Test-Zugriffsschlüssel bereitstellen. Niemals den
+Telegram-Bot-Token im Chat oder in einer URL teilen.
 
-Erst nach dem Erreichbarkeitstest den Übertragungsweg für authentifizierte
-Start-/End-Ereignisse festlegen und Telegram anbinden. Bot-Token und Chat-ID
-gehören ausschließlich in serverseitige Secrets, niemals in URLs, dieses
-Repository oder den Chat. GET-Ping bleibt bewusst ohne Seiteneffekte.
+## Grenzen
 
-Die spätere Dauer soll die gesamte verstrichene Zeit zwischen Start und Ende
-messen, inklusive Wartezeiten. Ein erfolgreicher Ping garantiert weder einen
-geeigneten authentifizierten Schreibzugriff noch Echtzeit-Zustellung. Bei einem
-Sitzungsabbruch kann ein vom Agenten auszulösendes End-Ereignis fehlen.
+- Kein dauerhaftes Aufgabenregister, keine Versandgarantie, keine Deduplizierung
+  oder persistente Rate-Limits. Wiederholte Start-/End-Aufrufe können doppelte
+  Nachrichten erzeugen. Dieselbe ID erleichtert die Zuordnung.
+- Bei Timeout kann Telegram bereits zugestellt haben. Keine automatischen
+  Wiederholungen. Beim Start liefert auch ein 502 nach Möglichkeit den Beleg,
+  damit er nicht verloren geht.
+- Bei Agenten-Abbruch fehlt ggf. der End-Aufruf. Eine AGENTS.md wäre nur eine
+  Erinnerung, kein Abschluss-Hook. Keine Garantie auf Echtzeit-Zustellung;
+  Netz, Telegram und Serverless-Cold-Starts können verzögern.
+- Vor öffentlichem/Mehrbenutzerbetrieb: langlebige Speicherung,
+  Idempotenz, Rate-Limits und ein robuster authentifizierter POST-Transport
+  ergänzen. Diese App ist ein privater Prototyp.
+
+## Entwicklung
+
+`npm test` führt Handler-Tests mit gemocktem Telegram aus; keine echten Nachrichten
+oder Zugangsdaten nötig. Optional `npx vercel dev` für lokale Vorschau (Vercel-
+Anmeldung/Projektverknüpfung ggf. nötig). Keine Runtime-Abhängigkeiten.
