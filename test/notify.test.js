@@ -27,6 +27,7 @@ test('start returns a signed receipt after delivering Telegram', async () => {
   assert.equal(readReceipt(receipt, secret, 100000).startedAt, 100000);
   assert.equal(s.messages[0].text, '[Agent] ⏳ Start\nTest');
   assert.equal(s.messages[0].chat_id, '123');
+  assert.equal(s.messages[0].disable_notification, true);
 });
 test('end measures wall time from signed start and sends plain text', async () => {
   const s = setup();
@@ -36,6 +37,7 @@ test('end measures wall time from signed start and sends plain text', async () =
   assert.match(r.body, /durationMs=99000/);
   assert.equal(s.messages[0].text, '[Agent] ✅ Fertig · 1m 39s\nTask\n\n<b>One.</b> Two.');
   assert.equal(s.messages[0].parse_mode, undefined);
+  assert.equal(s.messages[0].disable_notification, false);
 });
 test('GET is opt-in, HEAD is always rejected, auth is required', async () => {
   const s = setup();
@@ -97,4 +99,16 @@ test('compact durations omit leading zero units', () => {
   assert.equal(duration(32000), '32s');
   assert.equal(duration(134000), '2m 14s');
   assert.equal(duration(3600000), '1h 0m 0s');
+});
+
+test('GET starts are silent and GET ends use normal notifications', async () => {
+  const s = setup({env:{...env, ALLOW_AGENT_GET:'true'}});
+  const startQuery = new URLSearchParams({event:'start',task:'Test',key:secret});
+  const start = await s.request(null, 'GET', '', `/api/notify?${startQuery}`);
+  assert.equal(start.status, 200);
+  const receipt = start.body.match(/receipt=(.+)/)[1];
+  const endQuery = new URLSearchParams({event:'end',receipt,summary:'Done. Tested.',key:secret});
+  const end = await s.request(null, 'GET', '', `/api/notify?${endQuery}`);
+  assert.equal(end.status, 200);
+  assert.deepEqual(s.messages.map(message => message.disable_notification), [true, false]);
 });

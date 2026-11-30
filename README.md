@@ -95,6 +95,16 @@ Telegram-Bot-Token im Chat oder in einer URL teilen.
 oder Zugangsdaten nötig. Optional `npx vercel dev` für lokale Vorschau (Vercel-
 Anmeldung/Projektverknüpfung ggf. nötig). Keine Runtime-Abhängigkeiten.
 
+## Benachrichtigungston
+
+Startmeldungen werden serverseitig mit Telegrams `disable_notification: true`
+versendet, also still. Endmeldungen verwenden `disable_notification: false`
+und damit die normalen Benachrichtigungseinstellungen des Chats. Ein Ton oder
+Vibration bei Abschluss ist nicht garantiert: Stummgeschaltete Chats,
+Nicht-stören-Modus und die Geräte-/Telegram-Einstellungen bleiben maßgeblich.
+Das gilt gleichermaßen für POST, den optionalen GET-Modus und die Testoberfläche.
+Keine neuen Umgebungsvariablen oder Prompt-Parameter erforderlich.
+
 ## Nachrichtenformat und Agentenname
 
 ```text
