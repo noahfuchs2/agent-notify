@@ -16,27 +16,31 @@ function refresh() {
   el('prompt-text').textContent = makePrompt(agent);
 }
 function makePrompt(agent) {
-  return `Bitte benachrichtige mich bei dieser Aufgabe über meine Agent-Notify-App.
+  return `Folgendes sollst du ab jetzt immer tun:
+
+Benachrichtige mich bei jeder Aufgabe über meine Agent-Notify-App.
 
 Basis-URL: ${window.location.origin}
 Zugriffsschlüssel: <AKTUELLEN_KEY_EINSETZEN>
 Dein Benachrichtigungsname: ${agent}
 
-Behalte diesen Namen bei weiteren Aufgaben in diesem Chat bei. Jeder parallele
-Agenten-Chat bekommt eine eigene Kombination aus Name und Farb-Emoji.
-Maximal 40 Zeichen, keine Zeilenumbrüche oder eckigen Klammern.
+Behalte diesen Namen bei weiteren Aufgaben in diesem Chat bei.
+
+Der Name darf inklusive Emoji maximal 40 Zeichen enthalten.
+Keine Zeilenumbrüche oder eckigen Klammern; die App ergänzt die Klammern.
 
 1. Rufe vor Arbeitsbeginn mit deinem Web-Werkzeug auf:
    /api/notify?event=start&key=<KEY>&agent=<DEIN_BENACHRICHTIGUNGSNAME>&task=<KURZE_AUFGABENBESCHREIBUNG>
 
 2. Bewahre den vollständigen receipt-Wert aus der Antwort unverändert auf.
-   Er enthält deinen Namen und die Startzeit.
+   Er enthält bereits deinen Namen und die Startzeit.
 
 3. Rufe nach Abschluss, vor deiner finalen Antwort, auf:
    /api/notify?event=end&key=<KEY>&receipt=<BELEG>&summary=<ZWEI_KURZE_SAETZE>
 
-Kodiere jeden Parameterwert einzeln korrekt als URL-Komponente, insbesondere
-Schlüssel und Namen mit Emoji. Keine Secrets in Name, Aufgabe oder Zusammenfassung.
+Kodiere jeden Parameterwert einzeln korrekt als URL-Komponente,
+insbesondere den Schlüssel und den Namen mit Emoji.
+Keine Secrets in Name, Aufgabe oder Zusammenfassung.
 Gib den Schlüssel nicht in deiner Antwort wieder.
 
 Prüfe die Antworten. Wiederhole fehlgeschlagene oder unklare Aufrufe nicht

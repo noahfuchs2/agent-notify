@@ -74,3 +74,14 @@ test('upstream error retains recovery receipt and reports uncertainty', async ()
   assert.equal(p.nodes.receipt.value, 'recoverable');
   assert.equal(p.nodes.result.dataset.state, 'error');
 });
+
+test('website prompt matches reusable template and retains manually assigned names', async () => {
+  const template = await readFile(new URL('../docs/agent-prompt.md', import.meta.url), 'utf8');
+  const p = page();
+  assert.equal(p.nodes['prompt-text'].textContent, template.trimEnd().replace('<DEINE_DEPLOYMENT_URL>', 'https://my-own-instance.example'));
+  assert.match(p.nodes['prompt-text'].textContent, /bei jeder Aufgabe/);
+  p.nodes.agent.value = '☀️ BOB';
+  await p.run('refresh()');
+  assert.match(p.nodes['prompt-text'].textContent, /Dein Benachrichtigungsname: ☀️ BOB/);
+  assert.doesNotMatch(p.nodes['prompt-text'].textContent, /private-key-never-copy/);
+});
