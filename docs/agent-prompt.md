@@ -1,6 +1,6 @@
 Bitte benachrichtige mich bei dieser Aufgabe über meine Agent-Notify-App.
 
-Basis-URL: https://agent-notify-one.vercel.app
+Basis-URL: <DEINE_DEPLOYMENT_URL>
 Zugriffsschlüssel: <AKTUELLEN_KEY_EINSETZEN>
 Dein Benachrichtigungsname: 🔵 Atlas
 

@@ -1,46 +1,79 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Agent Notify</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#e8edf7;font:16px/1.6 system-ui;padding:28px}main{max-width:680px;margin:3vh auto;background:#131c30;border:1px solid #303b53;border-radius:24px;padding:32px}h1{line-height:1.15}p,small{color:#bbc7dc}label{display:block;margin-top:18px}input,textarea,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid #53617c;background:#0b1020;color:inherit}button{margin-top:18px;background:#92e6c3;color:#0b1020;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:wait}a{color:#92e6c3}pre{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #53617c;padding-top:20px}summary{cursor:pointer}code{overflow-wrap:anywhere}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f7f9">
+  <meta name="description" content="Deine Agenten arbeiten. Dein Handy sagt Bescheid. Selbst gehostete Telegram-Benachrichtigungen für KI-Agenten.">
+  <title>Agent Notify — Weniger warten. Mehr machen.</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" type="module"></script>
 </head>
-<body><main>
-<small>AGENT NOTIFY / TELEGRAM</small><h1>Start. Ende.<br>Nachricht aufs Handy.</h1>
-<p>Die Dauer umfasst die gesamte Zeit zwischen den beiden Aufrufen. Trage zuerst die serverseitigen Secrets auf Vercel ein. <a href="/api/ping">Ping testen</a></p>
-<form id="notify">
-<label for="key">Zugriffsschlüssel (NOTIFY_ACCESS_KEY)</label><input id="key" type="password" autocomplete="off" required minlength="32">
-<label for="agent">Agentenname (pro Chat beibehalten)</label><input id="agent" maxlength="40" required value="🔵 Atlas">
-<label for="task">Aufgabe</label><input id="task" maxlength="200" required value="Telegram-Verbindung testen">
-<button id="start" type="submit">Start senden</button>
-<label for="receipt">Signierter Start-Beleg</label><textarea id="receipt" rows="3" placeholder="Wird beim Start automatisch eingesetzt; bei Bedarf kopieren."></textarea>
-<label for="summary">Zusammenfassung (bitte zwei kurze Sätze)</label><textarea id="summary" maxlength="1200" rows="3">Der Verbindungstest ist abgeschlossen. Start, Ende und die Gesamtdauer wurden getestet.</textarea>
-<button id="end" type="button">Ende senden</button>
-</form>
-<pre id="result" role="status" aria-live="polite">Bereit für deinen Test.</pre>
-<details><summary>Hinweise zur Zuverlässigkeit</summary><p>Schlüssel und Beleg werden nicht dauerhaft im Browser gespeichert. Beim Neuladen gehen sie verloren. Wiederholte Aufrufe können doppelte Nachrichten erzeugen; ein Timeout bedeutet nicht sicher, dass keine Nachricht versendet wurde. Es gibt keine Hintergrundüberwachung und keine garantierte End-Meldung bei einem Agenten-Abbruch.</p></details>
-</main>
-<script type="module">
-const el = id => document.getElementById(id);
-async function send(event) {
-  if (!el('key').reportValidity()) return;
-  if (event === 'start' && (!el('task').reportValidity() || !el('agent').reportValidity())) return;
-  el('start').disabled = el('end').disabled = true;
-  el('result').textContent = 'Wird gesendet …';
-  try {
-    const response = await fetch('/api/notify', {
-      method: 'POST', headers: {'Content-Type':'application/json', Authorization:`Bearer ${el('key').value}`},
-      body: JSON.stringify({event, agent:el('agent').value, task:el('task').value, receipt:el('receipt').value.trim(), summary:el('summary').value}),
-    });
-    const text = await response.text();
-    const receipt = text.match(/^receipt=(.+)$/m);
-    if (receipt) el('receipt').value = receipt[1];
-    el('result').textContent = `HTTP ${response.status}\n${text}`;
-  } catch { el('result').textContent = 'Netzwerkfehler. Versandstatus unklar; eine Wiederholung kann eine doppelte Nachricht erzeugen.'; }
-  finally { el('start').disabled = el('end').disabled = false; }
-}
-el('notify').addEventListener('submit', event => {event.preventDefault(); send('start');});
-el('end').addEventListener('click', () => send('end'));
-</script></body></html>
+<body>
+  <header class="header wrap">
+    <a class="brand" href="#" aria-label="Agent Notify Startseite"><span class="brand-icon" aria-hidden="true">a<span>•</span></span>agent<span class="brand-light">notify</span></a>
+    <nav aria-label="Hauptnavigation"><a href="#setup">Einrichten</a><a href="#playground">Ausprobieren</a><a class="repo-link" href="https://github.com/noahfuchs2/agent-notify" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></nav>
+  </header>
+
+  <main>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="green-dot"></span> KLEINES TOOL. FREIER KOPF.</span>
+        <h1 id="hero-title">Deine Agenten arbeiten.<br><span>Du lebst weiter.</span></h1>
+        <p class="lead">Nicht ständig nachsehen, ob die KI schon fertig ist. Lass dir Start, Ergebnis und Dauer direkt auf Telegram schicken.</p>
+        <div class="hero-actions"><a class="button primary" href="#playground">Benachrichtigung testen <span aria-hidden="true">↗</span></a><a class="text-link" href="#setup">Eigene Instanz aufsetzen <span aria-hidden="true">→</span></a></div>
+        <div class="hero-notes"><span>✓ Selbst gehostet</span><span>✓ Ohne Datenbank</span><span>✓ Mehrere Agenten</span></div>
+      </div>
+      <div class="preview-scene" aria-label="Beispiel einer Telegram-Unterhaltung, keine echten Nachrichten">
+        <div class="scene-label"><span class="tiny-dot"></span> SO LANDET’S AUF DEINEM HANDY</div>
+        <div class="telegram-window">
+          <div class="telegram-header"><span class="telegram-avatar" aria-hidden="true">↗</span><div><strong>Dein Agent Notify Bot</strong><small>Bot · private Unterhaltung</small></div><span class="dots" aria-hidden="true">•••</span></div>
+          <div class="telegram-body"><span class="demo-label">VORSCHAU · BEISPIELDATEN</span>
+            <div class="bubble"><strong id="preview-start">[🔵 Atlas] ⏳ Start</strong><p id="preview-task-start">Login-Seite überarbeiten</p><span class="bubble-meta">still gesendet ✓✓</span></div>
+            <div class="time-gap"><span></span> Zeit für einen Kaffee <span></span></div>
+            <div class="bubble finish"><strong id="preview-end">[🔵 Atlas] ✅ Fertig · 2m 14s</strong><p id="preview-task-end">Login-Seite überarbeiten</p><p id="preview-summary">Login-Seite überarbeitet. Alle Tests erfolgreich.</p><span class="bubble-meta">mit normaler Benachrichtigung ✓✓</span></div>
+          </div>
+        </div>
+        <div class="float-note"><span aria-hidden="true">↳</span> Ein Blick. Du weißt Bescheid.</div>
+      </div>
+    </section>
+
+    <div class="feature-strip wrap"><span><b>01</b> Start bleibt still</span><span><b>02</b> Ende sagt Bescheid</span><span><b>03</b> Jeder Agent hat einen Namen</span></div>
+
+    <section class="section wrap" id="setup" aria-labelledby="setup-title">
+      <div class="section-heading"><div><span class="eyebrow muted">DEIN BOT. DEINE INSTANZ.</span><h2 id="setup-title">Einmal einrichten. Dann loslassen.</h2></div><p>Kein gemeinsamer Dienst, kein Account bei uns.<br>Deine Freunde deployen einfach ihre eigene Kopie.</p></div>
+      <div class="steps">
+        <article class="step"><span class="step-num">01 / REPOSITORY</span><h3>Mach’s zu deinem.</h3><p>Repository forken und in Vercel importieren. Framework „Other“, Node.js 24.x. Kein Build nötig.</p><a href="https://github.com/noahfuchs2/agent-notify/fork" target="_blank" rel="noopener noreferrer">Repository forken ↗</a></article>
+        <article class="step"><span class="step-num">02 / TELEGRAM</span><h3>Ein Bot nur für dich.</h3><p>Bot bei BotFather erstellen, den Chat mit „Start“ öffnen und deine Chat-ID ermitteln. Zugangsdaten bleiben bei dir.</p><a href="https://github.com/noahfuchs2/agent-notify#deployment-und-einrichtung" target="_blank" rel="noopener noreferrer">Einrichtungsanleitung ↗</a></article>
+        <article class="step"><span class="step-num">03 / SECRETS</span><h3>Verbinden & deployen.</h3><p>Bot-Token, Chat-ID und Zugriffsschlüssel als Vercel-Variablen hinterlegen. Neu deployen und unten testen.</p><a href="#environment">Benötigte Variablen ↓</a></article>
+      </div>
+      <details id="environment" class="disclosure"><summary>Welche Umgebungsvariablen brauche ich? <span aria-hidden="true">+</span></summary><div class="disclosure-body"><dl class="env-list"><div><dt>TELEGRAM_BOT_TOKEN</dt><dd>Dein BotFather-Token. Nur serverseitig speichern.</dd></div><div><dt>TELEGRAM_CHAT_ID</dt><dd>Dein privater Telegram-Empfänger.</dd></div><div><dt>NOTIFY_ACCESS_KEY</dt><dd>Ein zufälliger Schlüssel mit mindestens 32 Zeichen.</dd></div><div><dt>ALLOW_AGENT_GET</dt><dd>Optional <code>true</code> für eingeschränkte Web-Werkzeuge. Sonst deaktiviert lassen.</dd></div></dl><p>Nach Änderungen neu deployen. Bot-Token und Chat-ID niemals in einen Agenten-Chat oder eine URL schreiben.</p></div></details>
+    </section>
+
+    <section class="section playground-section" id="playground" aria-labelledby="playground-title"><div class="wrap">
+      <div class="section-heading"><div><span class="eyebrow muted">DER ERSTE FUNKTEST</span><h2 id="playground-title">Sag deinem Handy hallo.</h2></div><span class="pill"><span class="green-dot"></span> Sendet an deinen konfigurierten Chat</span></div>
+      <div class="console-grid">
+        <div class="panel test-panel"><div class="panel-heading"><h3>Testkonsole</h3><button class="link-button" id="ping" type="button">Verbindung prüfen ↗</button></div>
+          <form id="notify">
+            <label for="key">Zugriffsschlüssel <span class="field-note">Bleibt nur in diesem Tab</span></label>
+            <input id="key" type="password" autocomplete="off" required minlength="32" placeholder="Dein NOTIFY_ACCESS_KEY" aria-describedby="key-help">
+            <p class="help" id="key-help">Nicht dein Telegram-Bot-Token. Keine dauerhafte Speicherung im Browser.</p>
+            <div class="field-row"><div><label for="agent">Agentenname</label><input id="agent" maxlength="40" required value="🔵 Atlas"></div><div><label for="task">Aufgabe</label><input id="task" maxlength="200" required value="Login-Seite überarbeiten"></div></div>
+            <label for="summary">Kurze Zusammenfassung</label><textarea id="summary" maxlength="1200" rows="3" required>Login-Seite überarbeitet. Alle Tests erfolgreich.</textarea>
+            <div class="send-actions"><button id="start" class="button secondary" type="submit"><span aria-hidden="true">⏳</span> Start senden <span class="button-hint">still</span></button><button id="end" class="button primary" type="button"><span aria-hidden="true">✓</span> Ende senden</button></div>
+            <details class="receipt-details"><summary>Start-Beleg & technische Antwort</summary><label for="receipt">Signierter Start-Beleg</label><textarea id="receipt" rows="3" placeholder="Wird beim Start automatisch übernommen. Für einen späteren Abschluss vor dem Neuladen sichern."></textarea><pre id="technical">Noch kein Aufruf.</pre></details>
+          </form>
+          <div id="result" class="result" role="status" aria-live="polite" data-state="idle">Bereit. Sende zuerst eine Startmeldung.</div>
+        </div>
+        <aside class="console-aside"><span class="aside-icon" aria-hidden="true">↗</span><h3>Weniger Tabs.<br>Mehr Feierabend.</h3><p>Starte einen Test, warte kurz und sende das Ende. Die App misst die gesamte Zeit dazwischen – inklusive Pausen.</p><ul class="check-list"><li>Start kommt still an.</li><li>Ende nutzt deine normalen Telegram-Töne.</li><li>Name und Farbe verbinden beide Meldungen.</li></ul><div class="aside-note">Die Vorschau oben folgt deinen Eingaben. Ihre Dauer ist ein Beispiel, kein Live-Timer.</div></aside>
+      </div>
+    </div></section>
+
+    <section class="section wrap" id="prompt" aria-labelledby="prompt-title"><div class="prompt-card"><div><span class="eyebrow muted">COPY. PASTE. WEITERLEBEN.</span><h2 id="prompt-title">Gib deinem Agenten<br>den kleinen Hinweis.</h2><p>Die Vorlage verwendet automatisch die URL dieser Instanz und deinen Agentennamen. Deinen Zugriffsschlüssel setzt du erst privat im Agenten-Chat ein.</p><button id="copy" type="button" class="button primary">Prompt kopieren <span aria-hidden="true">⧉</span></button><p class="help" id="copy-status" role="status" aria-live="polite">Dein Schlüssel wird nicht in die Vorlage übernommen.</p></div><div class="prompt-preview"><div class="code-heading"><span class="tiny-dot"></span> AGENT-PROMPT.MD</div><pre id="prompt-text" tabindex="0" aria-label="Kopierbare Prompt-Vorlage"></pre></div></div>
+      <details class="disclosure safety"><summary>Gut zu wissen: privat, aber nicht magisch <span aria-hidden="true">+</span></summary><div class="disclosure-body"><p>Ein Agent muss Start und Ende aktiv aufrufen. Bei einem Abbruch kann die Endmeldung fehlen. Wiederholte Aufrufe können doppelte Nachrichten erzeugen; bei einem Timeout bleibt der Versandstatus möglicherweise unklar.</p><p>Der optionale GET-Modus überträgt den Zugriffsschlüssel in der URL. Er kann in Chat-Verläufen und Logs landen. Nutze ihn nur bewusst; POST mit Authorization-Header ist der bevorzugte Weg. Es gibt keine dauerhaften Rate-Limits oder Deduplizierung.</p><p>Stummgeschaltete Chats, Nicht-stören-Modus und Geräteeinstellungen können den Ton am Ende verhindern. Ein erfolgreicher Ping bestätigt nur die Erreichbarkeit, nicht die Telegram-Konfiguration.</p></div></details>
+    </section>
+  </main>
+  <footer class="footer wrap"><a class="brand" href="#">agent<span class="brand-light">notify</span><span class="green-dot"></span></a><span>Ein kleines Tool für weniger Warten.</span><a href="https://github.com/noahfuchs2/agent-notify" target="_blank" rel="noopener noreferrer">Selbst hosten auf GitHub ↗</a></footer>
+</body>
+</html>
