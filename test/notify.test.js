@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeHandler, signReceipt, readReceipt, duration } from '../lib/notify.js';
+const secret = 'test-secret-with-at-least-32-characters';
+const env = { NOTIFY_ACCESS_KEY: secret, TELEGRAM_BOT_TOKEN: 'fake', TELEGRAM_CHAT_ID: '123' };
+function setup(options = {}) {
+  const messages = [];
+  const handler = makeHandler({ env, now: () => 100000, uuid: () => 'test-id', fetcher: async (url, init) => {
+    messages.push(JSON.parse(init.body));
+    return { ok: true, json: async () => ({ ok: true }) };
+  }, ...options });
+  return { messages, async request(body, method = 'POST', auth = secret, url = '/') {
+    const result = { headers: {} };
+    await handler({ method, body, url, headers: { authorization: `Bearer ${auth}` } }, {
+      setHeader(k, v) { result.headers[k] = v; },
+      status(s) { result.status = s; return this; },
+      send(b) { result.body = b; },
+    });
+    return result;
+  } };
+}
+test('start returns a signed receipt after delivering Telegram', async () => {
+  const s = setup();
+  const r = await s.request({ event: 'start', task: 'Test' });
+  assert.equal(r.status, 200);
+  const receipt = r.body.match(/receipt=(.+)/)[1];
+  assert.equal(readReceipt(receipt, secret, 100000).startedAt, 100000);
+  assert.match(s.messages[0].text, /Gestartet: Test/);
+  assert.equal(s.messages[0].chat_id, '123');
+});
+test('end measures wall time from signed start and sends plain text', async () => {
+  const s = setup();
+  const receipt = signReceipt({ id: 'a', task: 'Task', startedAt: 1000 }, secret);
+  const r = await s.request({ event: 'end', receipt, summary: '<b>One.</b> Two.' });
+  assert.equal(r.status, 200);
+  assert.match(r.body, /durationMs=99000/);
+  assert.match(s.messages[0].text, /0h 1m 39s/);
+  assert.equal(s.messages[0].parse_mode, undefined);
+});
+test('GET is opt-in, HEAD is always rejected, auth is required', async () => {
+  const s = setup();
+  assert.equal((await s.request({}, 'GET')).status, 405);
+  assert.equal((await s.request({}, 'HEAD')).status, 405);
+  assert.equal((await s.request({ event: 'start', task: 'T' }, 'POST', 'wrong')).status, 401);
+  assert.equal(s.messages.length, 0);
+  const g = setup({ env: { ...env, ALLOW_AGENT_GET: 'true' } });
+  const query = new URLSearchParams({ event: 'start', task: 'T', key: secret });
+  assert.equal((await g.request(null, 'GET', '', `/api/notify?${query}`)).status, 200);
+});
+test('rejects invalid inputs without Telegram calls', async () => {
+  const s = setup();
+  for (const body of [null, '{bad', [], {event:'unknown'}, {event:'start',task:' '}, {event:'start',task:'x'.repeat(201)}, {event:'end',summary:'ok',receipt:'forged'}, {event:'end',summary:''}]) {
+    assert.equal((await s.request(body)).status, 400);
+  }
+  assert.equal(s.messages.length, 0);
+});
+test('rejects tampered, expired and future receipts', () => {
+  const data = { id:'a', task:'t', startedAt:1000 };
+  const receipt = signReceipt(data, secret);
+  assert.throws(() => readReceipt(receipt + 'x', secret, 2000));
+  assert.throws(() => readReceipt(receipt, secret, 999));
+  assert.throws(() => readReceipt(receipt, secret, 8 * 86400000));
+  assert.throws(() => readReceipt(receipt, 'different', 2000));
+  assert.equal(duration(3661000), '1h 1m 1s');
+});
+test('configuration and upstream failures are safe', async () => {
+  assert.equal((await setup({env:{}}).request({})).status, 503);
+  for (const fetcher of [async () => {throw new Error('fake-token-secret');}, async () => ({ok:true,json:async()=>({ok:false})})]) {
+    const s = setup({fetcher});
+    const r = await s.request({event:'start',task:'T'});
+    assert.equal(r.status, 502);
+    assert.match(r.body, /receipt=/);
+    assert.doesNotMatch(r.body, /fake-token-secret/);
+  }
+});
