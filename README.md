@@ -77,7 +77,8 @@ Telegram-Bot-Token im Chat oder in einer URL teilen.
 
 - Kein dauerhaftes Aufgabenregister, keine Versandgarantie, keine Deduplizierung
   oder persistente Rate-Limits. Wiederholte Start-/End-Aufrufe können doppelte
-  Nachrichten erzeugen. Dieselbe ID erleichtert die Zuordnung.
+  Nachrichten erzeugen. IDs bleiben intern im signierten Beleg und werden nicht
+  in Telegram angezeigt.
 - Bei Timeout kann Telegram bereits zugestellt haben. Keine automatischen
   Wiederholungen. Beim Start liefert auch ein 502 nach Möglichkeit den Beleg,
   damit er nicht verloren geht.
@@ -93,3 +94,9 @@ Telegram-Bot-Token im Chat oder in einer URL teilen.
 `npm test` führt Handler-Tests mit gemocktem Telegram aus; keine echten Nachrichten
 oder Zugangsdaten nötig. Optional `npx vercel dev` für lokale Vorschau (Vercel-
 Anmeldung/Projektverknüpfung ggf. nötig). Keine Runtime-Abhängigkeiten.
+
+## Nachrichtenformat
+
+Start: `⏳ Gestartet: Aufgabe`. Ende: `✅ Fertig: Aufgabe`, darunter die Dauer
+und die kurze Zusammenfassung. Keine IDs oder technischen Zeitstempel in Telegram;
+die API-Antworten und signierten Belege bleiben für die Zeitmessung unverändert.

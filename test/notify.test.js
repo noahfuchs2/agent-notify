@@ -25,7 +25,7 @@ test('start returns a signed receipt after delivering Telegram', async () => {
   assert.equal(r.status, 200);
   const receipt = r.body.match(/receipt=(.+)/)[1];
   assert.equal(readReceipt(receipt, secret, 100000).startedAt, 100000);
-  assert.match(s.messages[0].text, /Gestartet: Test/);
+  assert.equal(s.messages[0].text, '⏳ Gestartet: Test');
   assert.equal(s.messages[0].chat_id, '123');
 });
 test('end measures wall time from signed start and sends plain text', async () => {
@@ -34,7 +34,7 @@ test('end measures wall time from signed start and sends plain text', async () =
   const r = await s.request({ event: 'end', receipt, summary: '<b>One.</b> Two.' });
   assert.equal(r.status, 200);
   assert.match(r.body, /durationMs=99000/);
-  assert.match(s.messages[0].text, /0h 1m 39s/);
+  assert.equal(s.messages[0].text, '✅ Fertig: Task\nDauer: 0h 1m 39s\n\n<b>One.</b> Two.');
   assert.equal(s.messages[0].parse_mode, undefined);
 });
 test('GET is opt-in, HEAD is always rejected, auth is required', async () => {
