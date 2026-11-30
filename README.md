@@ -4,6 +4,24 @@ Dependency-free Vercel-App für Telegram-Start-/Endmeldungen und die gesamte
 verstrichene Zeit dazwischen. Mit deutscher Testoberfläche und signierten
 Start-Belegen; ohne Datenbank oder GitHub Actions.
 
+## Eigene Instanz statt gemeinsamem Dienst
+
+Du kannst dieses Repository forken und mit deinem eigenen Telegram-Bot betreiben.
+Die Website ist keine zentrale Plattform: Jede Kopie nutzt ausschließlich die
+Secrets und den Chat ihres jeweiligen Betreibers. Kopiere keine fremden Secrets.
+
+1. [Repository forken](https://github.com/noahfuchs2/agent-notify/fork).
+2. Den Fork als eigenes Vercel-Projekt importieren und untenstehende Einrichtung
+   durchführen. Eigenen Bot, Chat und Zugriffsschlüssel verwenden.
+3. Auf der Startseite testen und die Prompt-Vorlage kopieren. Sie setzt automatisch
+   die URL deiner Instanz ein, aber **niemals** den eingegebenen Zugriffsschlüssel.
+4. Für weitere Agenten einen anderen Namen/Farbpunkt wählen. Den Schlüssel nur
+   privat einsetzen und den optionalen GET-Modus bewusst aktivieren.
+
+Die Oberfläche zeigt eine als solche markierte Beispielvorschau, eine POST-
+Testkonsole, einen Ping-Test und eine kopierbare Agenten-Vorlage. Es gibt kein
+Tracking, keine externen Schriftarten und keine dauerhafte Browser-Speicherung.
+
 ## Deployment und Einrichtung
 
 1. In Vercel importieren: Framework **Other**, kein Build Command, Node **24.x**.

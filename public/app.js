@@ -1,0 +1,132 @@
+const el = id => document.getElementById(id);
+const buttons = [el('start'), el('end')];
+let sending = false;
+
+function status(text, state = 'idle') {
+  el('result').textContent = text;
+  el('result').dataset.state = state;
+}
+function refresh() {
+  const agent = el('agent').value.trim() || 'Agent';
+  const task = el('task').value.trim() || 'Deine nächste Aufgabe';
+  el('preview-start').textContent = `[${agent}] ⏳ Start`;
+  el('preview-end').textContent = `[${agent}] ✅ Fertig · 2m 14s`;
+  el('preview-task-start').textContent = el('preview-task-end').textContent = task;
+  el('preview-summary').textContent = el('summary').value;
+  el('prompt-text').textContent = makePrompt(agent);
+}
+function makePrompt(agent) {
+  return `Bitte benachrichtige mich bei dieser Aufgabe über meine Agent-Notify-App.
+
+Basis-URL: ${window.location.origin}
+Zugriffsschlüssel: <AKTUELLEN_KEY_EINSETZEN>
+Dein Benachrichtigungsname: ${agent}
+
+Behalte diesen Namen bei weiteren Aufgaben in diesem Chat bei. Jeder parallele
+Agenten-Chat bekommt eine eigene Kombination aus Name und Farb-Emoji.
+Maximal 40 Zeichen, keine Zeilenumbrüche oder eckigen Klammern.
+
+1. Rufe vor Arbeitsbeginn mit deinem Web-Werkzeug auf:
+   /api/notify?event=start&key=<KEY>&agent=<DEIN_BENACHRICHTIGUNGSNAME>&task=<KURZE_AUFGABENBESCHREIBUNG>
+
+2. Bewahre den vollständigen receipt-Wert aus der Antwort unverändert auf.
+   Er enthält deinen Namen und die Startzeit.
+
+3. Rufe nach Abschluss, vor deiner finalen Antwort, auf:
+   /api/notify?event=end&key=<KEY>&receipt=<BELEG>&summary=<ZWEI_KURZE_SAETZE>
+
+Kodiere jeden Parameterwert einzeln korrekt als URL-Komponente, insbesondere
+Schlüssel und Namen mit Emoji. Keine Secrets in Name, Aufgabe oder Zusammenfassung.
+Gib den Schlüssel nicht in deiner Antwort wieder.
+
+Prüfe die Antworten. Wiederhole fehlgeschlagene oder unklare Aufrufe nicht
+automatisch, da doppelte Nachrichten entstehen können. Falls der Zugriff nicht
+möglich ist, erledige die Aufgabe trotzdem und weise in der finalen Antwort
+auf die fehlende Benachrichtigung hin.
+
+Voraussetzung: ALLOW_AGENT_GET=true auf dieser Instanz. Dieser Modus überträgt
+den Zugriffsschlüssel in der URL; er kann in Chat-Verläufen und Logs landen.
+
+Meine eigentliche Aufgabe:
+<AUFGABE_HIER_EINSETZEN>`;
+}
+async function send(event) {
+  if (sending || !el('key').reportValidity()) return;
+  if (event === 'start') {
+    if (!el('agent').reportValidity() || !el('task').reportValidity()) return;
+    if (el('receipt').value.trim() && !window.confirm('Ein Start-Beleg ist bereits vorhanden. Ein erneuter Start sendet eine weitere Nachricht und ersetzt den Beleg. Fortfahren?')) return;
+  } else {
+    if (!el('receipt').value.trim()) {
+      status('Bitte zuerst Start senden oder einen vorhandenen Start-Beleg einsetzen.', 'error');
+      el('receipt').closest('details').open = true;
+      el('receipt').focus();
+      return;
+    }
+    if (!el('summary').reportValidity()) return;
+  }
+  sending = true;
+  buttons.forEach(button => { button.disabled = true; });
+  status('Wird gesendet …');
+  try {
+    const response = await fetch('/api/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${el('key').value}` },
+      body: JSON.stringify({ event, agent: el('agent').value, task: el('task').value, receipt: el('receipt').value.trim(), summary: el('summary').value }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const text = await response.text();
+    el('technical').textContent = `HTTP ${response.status}\n${text}`;
+    const receipt = text.match(/^receipt=(.+)$/m);
+    if (receipt) el('receipt').value = receipt[1];
+    if (!response.ok || !text.startsWith('OK ')) {
+      const errors = {
+        400: 'Bitte Eingaben und Start-Beleg prüfen.',
+        401: 'Der Zugriffsschlüssel wurde nicht akzeptiert.',
+        405: 'Diese Methode ist auf dem Deployment nicht verfügbar.',
+        503: 'Server-Konfiguration unvollständig. Vercel-Variablen setzen und neu deployen.',
+        502: 'Telegram-Versand fehlgeschlagen oder unklar. Nicht automatisch erneut senden: Duplikate sind möglich.',
+      };
+      status(errors[response.status] || 'Unerwartete Antwort. Versandstatus prüfen; nicht automatisch erneut senden.', 'error');
+      return;
+    }
+    if (event === 'start') status('Start von Telegram angenommen – still gesendet. Jetzt kurz warten und Ende senden.', 'success');
+    else {
+      const match = text.match(/durationMs=(\d+)/);
+      status(`Ende von Telegram angenommen${match ? ` · Gesamtdauer: ${(Number(match[1]) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s` : ''}.`, 'success');
+      el('receipt').value = '';
+    }
+  } catch {
+    status('Verbindung unterbrochen oder Zeitlimit erreicht. Versandstatus unklar; erneutes Senden kann doppelte Nachrichten erzeugen.', 'error');
+  } finally {
+    sending = false;
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+el('notify').addEventListener('submit', event => { event.preventDefault(); send('start'); });
+el('end').addEventListener('click', () => send('end'));
+['agent', 'task', 'summary'].forEach(id => el(id).addEventListener('input', refresh));
+el('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(el('prompt-text').textContent);
+    el('copy-status').textContent = 'Kopiert! Schlüssel und Aufgabe erst privat ergänzen. GET-Modus muss aktiviert sein.';
+  } catch {
+    el('copy-status').textContent = 'Kopieren nicht möglich. Die Vorlage rechts markieren und manuell kopieren.';
+    el('prompt-text').focus();
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(el('prompt-text'));
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+});
+el('ping').addEventListener('click', async () => {
+  el('ping').disabled = true;
+  try {
+    const response = await fetch('/api/ping', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    const text = await response.text();
+    const ok = response.ok && text.trim() === 'OK';
+    status(ok ? 'Instanz erreichbar. Telegram und Secrets werden erst beim Senden geprüft.' : 'Ping fehlgeschlagen. Deployment und Zugriffsschutz prüfen.', ok ? 'success' : 'error');
+  } catch { status('Instanz nicht erreichbar. Verbindung und Deployment prüfen.', 'error'); }
+  finally { el('ping').disabled = false; }
+});
+refresh();
