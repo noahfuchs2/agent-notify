@@ -1,5 +1,5 @@
 const el = id => document.getElementById(id);
-const buttons = [el('start'), el('end')];
+const buttons = [el('start'), el('feedback'), el('end')];
 let sending = false;
 
 function status(text, state = 'idle') {
@@ -35,7 +35,14 @@ Keine Zeilenumbrüche oder eckigen Klammern; die App ergänzt die Klammern.
 2. Bewahre den vollständigen receipt-Wert aus der Antwort unverändert auf.
    Er enthält bereits deinen Namen und die Startzeit.
 
-3. Rufe nach Abschluss, vor deiner finalen Antwort, auf:
+3. Wenn du für diese Aufgabe eine Antwort oder Entscheidung von mir brauchst,
+   rufe vor deiner Rückfrage auf:
+   /api/notify?event=feedback&key=<KEY>&receipt=<BELEG>&message=<KONKRETE_KURZE_RUECKFRAGE>
+   Stelle die Frage auch im Chat. Telegram ist nur die Benachrichtigung;
+   meine Antwort erhältst du im Agenten-Chat. Behalte denselben Beleg für
+   den späteren Abschluss. Die Wartezeit zählt zur Gesamtdauer.
+
+4. Rufe nach Abschluss, vor deiner finalen Antwort, auf:
    /api/notify?event=end&key=<KEY>&receipt=<BELEG>&summary=<ZWEI_KURZE_SAETZE>
 
 Kodiere jeden Parameterwert einzeln korrekt als URL-Komponente,
@@ -66,7 +73,12 @@ async function send(event) {
       el('receipt').focus();
       return;
     }
-    if (!el('summary').reportValidity()) return;
+    if (event === 'feedback' && !el('question').value.trim()) {
+      status('Bitte eine kurze Rückfrage eingeben.', 'error');
+      el('question').focus();
+      return;
+    }
+    if (event === 'end' && !el('summary').reportValidity()) return;
   }
   sending = true;
   buttons.forEach(button => { button.disabled = true; });
@@ -75,7 +87,7 @@ async function send(event) {
     const response = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${el('key').value}` },
-      body: JSON.stringify({ event, agent: el('agent').value, task: el('task').value, receipt: el('receipt').value.trim(), summary: el('summary').value }),
+      body: JSON.stringify({ event, agent: el('agent').value, task: el('task').value, receipt: el('receipt').value.trim(), summary: el('summary').value, message: el('question').value }),
       signal: AbortSignal.timeout(15000),
     });
     const text = await response.text();
@@ -94,6 +106,7 @@ async function send(event) {
       return;
     }
     if (event === 'start') status('Start von Telegram angenommen – still gesendet. Jetzt kurz warten und Ende senden.', 'success');
+    else if (event === 'feedback') status('Rückfrage von Telegram angenommen. Der Start-Beleg bleibt für den Abschluss erhalten.', 'success');
     else {
       const match = text.match(/durationMs=(\d+)/);
       status(`Ende von Telegram angenommen${match ? ` · Gesamtdauer: ${(Number(match[1]) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s` : ''}.`, 'success');
@@ -107,6 +120,7 @@ async function send(event) {
   }
 }
 el('notify').addEventListener('submit', event => { event.preventDefault(); send('start'); });
+el('feedback').addEventListener('click', () => send('feedback'));
 el('end').addEventListener('click', () => send('end'));
 ['agent', 'task', 'summary'].forEach(id => el(id).addEventListener('input', refresh));
 el('copy').addEventListener('click', async () => {
