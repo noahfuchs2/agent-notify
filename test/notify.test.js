@@ -149,3 +149,44 @@ test('GET feedback is supported and Telegram failures are not exposed', async ()
   assert.equal(r.status, 502);
   assert.doesNotMatch(r.body, /secret-token/);
 });
+
+test('GET start supplies encoded continuation paths that round-trip unchanged', async () => {
+  const key = 'test-key-at-least-32-characters&^#@ +?=';
+  const s = setup({env:{...env,NOTIFY_ACCESS_KEY:key,ALLOW_AGENT_GET:'true'}});
+  const query = new URLSearchParams({event:'start',key,agent:'🎶 MUSIC',task:'Weiße Fläche & iOS'});
+  const start = await s.request(null,'GET','',`/api/notify?${query}`);
+  assert.equal(start.status,200);
+  const lines = Object.fromEntries(start.body.trim().split('\n').slice(1).map(line => {
+    const i=line.indexOf('=');return [line.slice(0,i),line.slice(i+1)];
+  }));
+  for (const [field,event,param] of [['endUrl','end','summary'],['feedbackUrl','feedback','message']]) {
+    const path=lines[field];
+    assert.match(path,/^\/api\/notify\?/);
+    assert.ok(path.endsWith(`&${param}=`));
+    const url=new URL(path,'https://example.test');
+    assert.equal(url.searchParams.get('key'),key);
+    assert.equal(url.searchParams.get('receipt'),lines.receipt);
+    assert.equal(url.searchParams.get('event'),event);
+    const response=await s.request(null,'GET','',path+encodeURIComponent('Frage? Antwort & Grüße. 🎶'));
+    assert.equal(response.status,200);
+  }
+  assert.match(s.messages[1].text,/Frage\? Antwort & Grüße\. 🎶/);
+  assert.match(s.messages[2].text,/Frage\? Antwort & Grüße\. 🎶/);
+});
+test('POST responses never echo keys or continuation URLs even with GET enabled', async () => {
+  const s=setup({env:{...env,ALLOW_AGENT_GET:'true'}});
+  const start=await s.request({event:'start',task:'T'});
+  assert.equal(start.status,200);
+  assert.doesNotMatch(start.body,/endUrl=|feedbackUrl=/);
+  assert.ok(!start.body.includes(secret));
+});
+test('uncertain GET start returns recovery links without retrying Telegram', async () => {
+  let calls=0;
+  const s=setup({env:{...env,ALLOW_AGENT_GET:'true'},fetcher:async()=>{calls++;throw new Error('upstream');}});
+  const query=new URLSearchParams({event:'start',key:secret,task:'T'});
+  const result=await s.request(null,'GET','',`/api/notify?${query}`);
+  assert.equal(result.status,502);
+  assert.match(result.body,/\nendUrl=\/api\/notify\?/);
+  assert.match(result.body,/\nfeedbackUrl=\/api\/notify\?/);
+  assert.equal(calls,1);
+});

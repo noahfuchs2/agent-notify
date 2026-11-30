@@ -100,6 +100,36 @@ wenn dieser Kompromiss akzeptiert ist, GET aktivieren und eine URL mit einem
 separaten, kurzlebigen Test-Zugriffsschlüssel bereitstellen. Niemals den
 Telegram-Bot-Token im Chat oder in einer URL teilen.
 
+## Vorbereitete Fortsetzungslinks
+
+Ein erfolgreicher **GET-Start** liefert zusätzlich zu `receipt` zwei Zeilen:
+
+```text
+endUrl=/api/notify?event=end&key=…&receipt=…&summary=
+feedbackUrl=/api/notify?event=feedback&key=…&receipt=…&message=
+```
+
+Die tatsächlichen Werte enthalten bereits den vollständigen URL-kodierten
+Zugriffsschlüssel und den signierten Beleg. Der Agent setzt die eigene Basis-URL
+vor den relativen Pfad und hängt **nur** die mit `encodeURIComponent` kodierte
+Zusammenfassung bzw. Frage an. Den Pfad nicht erneut komplett kodieren, nicht aus
+dem Gedächtnis rekonstruieren und keine Parameter ersetzen. Beide Pfade stammen
+immer aus derselben Start-Antwort und bleiben auch nach einer Rückfrage gültig.
+Leere summary-/message-Werte werden abgewiesen und lösen keine Nachricht aus.
+
+Die Links werden bewusst nur beim eingeschalteten GET-Transport zurückgegeben.
+POST-Antworten bleiben unverändert und geben den Bearer-Schlüssel nicht zurück.
+Bei unklarem Telegram-Versand eines GET-Starts (502) werden Beleg und Links zur
+Wiederherstellung ebenfalls geliefert, sofern das Werkzeug Fehler-Bodies anzeigt.
+Dies ist kein Anlass für einen automatischen erneuten Start.
+
+**Die Links enthalten ein Secret:** nicht öffentlich teilen oder in Screenshots
+übernehmen. Sie haben dieselben URL-/Log-Risiken wie bisherige GET-Aufrufe. Alte
+Clients mit `receipt` bleiben kompatibel, die Signaturprüfung unverändert aktiv.
+Die kopierbare Website-Vorlage und `docs/agent-prompt.md` bevorzugen die Links;
+Übertragungsfehler durch Agenten sind dadurch weniger wahrscheinlich, aber nicht
+ausgeschlossen. Es wird kein dauerhafter Speicher benötigt.
+
 ## Grenzen
 
 - Kein dauerhaftes Aufgabenregister, keine Versandgarantie, keine Deduplizierung
