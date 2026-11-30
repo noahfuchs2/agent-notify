@@ -12,6 +12,7 @@
 <p>Die Dauer umfasst die gesamte Zeit zwischen den beiden Aufrufen. Trage zuerst die serverseitigen Secrets auf Vercel ein. <a href="/api/ping">Ping testen</a></p>
 <form id="notify">
 <label for="key">Zugriffsschlüssel (NOTIFY_ACCESS_KEY)</label><input id="key" type="password" autocomplete="off" required minlength="32">
+<label for="agent">Agentenname (pro Chat beibehalten)</label><input id="agent" maxlength="40" required value="🔵 Atlas">
 <label for="task">Aufgabe</label><input id="task" maxlength="200" required value="Telegram-Verbindung testen">
 <button id="start" type="submit">Start senden</button>
 <label for="receipt">Signierter Start-Beleg</label><textarea id="receipt" rows="3" placeholder="Wird beim Start automatisch eingesetzt; bei Bedarf kopieren."></textarea>
@@ -25,13 +26,13 @@
 const el = id => document.getElementById(id);
 async function send(event) {
   if (!el('key').reportValidity()) return;
-  if (event === 'start' && !el('task').reportValidity()) return;
+  if (event === 'start' && (!el('task').reportValidity() || !el('agent').reportValidity())) return;
   el('start').disabled = el('end').disabled = true;
   el('result').textContent = 'Wird gesendet …';
   try {
     const response = await fetch('/api/notify', {
       method: 'POST', headers: {'Content-Type':'application/json', Authorization:`Bearer ${el('key').value}`},
-      body: JSON.stringify({event, task:el('task').value, receipt:el('receipt').value.trim(), summary:el('summary').value}),
+      body: JSON.stringify({event, agent:el('agent').value, task:el('task').value, receipt:el('receipt').value.trim(), summary:el('summary').value}),
     });
     const text = await response.text();
     const receipt = text.match(/^receipt=(.+)$/m);

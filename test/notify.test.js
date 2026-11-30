@@ -25,7 +25,7 @@ test('start returns a signed receipt after delivering Telegram', async () => {
   assert.equal(r.status, 200);
   const receipt = r.body.match(/receipt=(.+)/)[1];
   assert.equal(readReceipt(receipt, secret, 100000).startedAt, 100000);
-  assert.equal(s.messages[0].text, '⏳ Gestartet: Test');
+  assert.equal(s.messages[0].text, '[Agent] ⏳ Start\nTest');
   assert.equal(s.messages[0].chat_id, '123');
 });
 test('end measures wall time from signed start and sends plain text', async () => {
@@ -34,7 +34,7 @@ test('end measures wall time from signed start and sends plain text', async () =
   const r = await s.request({ event: 'end', receipt, summary: '<b>One.</b> Two.' });
   assert.equal(r.status, 200);
   assert.match(r.body, /durationMs=99000/);
-  assert.equal(s.messages[0].text, '✅ Fertig: Task\nDauer: 0h 1m 39s\n\n<b>One.</b> Two.');
+  assert.equal(s.messages[0].text, '[Agent] ✅ Fertig · 1m 39s\nTask\n\n<b>One.</b> Two.');
   assert.equal(s.messages[0].parse_mode, undefined);
 });
 test('GET is opt-in, HEAD is always rejected, auth is required', async () => {
@@ -72,4 +72,29 @@ test('configuration and upstream failures are safe', async () => {
     assert.match(r.body, /receipt=/);
     assert.doesNotMatch(r.body, /fake-token-secret/);
   }
+});
+
+test('agent is signed at start and cannot be overridden at end', async () => {
+  const s = setup();
+  const start = await s.request({event:'start',task:'Website',agent:' 🔵 Atlas '});
+  const receipt = start.body.match(/receipt=(.+)/)[1];
+  assert.equal(readReceipt(receipt, secret, 100000).agent, '🔵 Atlas');
+  assert.equal(s.messages[0].text, '[🔵 Atlas] ⏳ Start\nWebsite');
+  await s.request({event:'end',receipt,summary:'Done. Tested.',agent:'Imposter'});
+  assert.equal(s.messages[1].text, '[🔵 Atlas] ✅ Fertig · 0s\nWebsite\n\nDone. Tested.');
+});
+test('agent validation rejects malformed names before sending', async () => {
+  const s = setup();
+  for (const agent of ['', ' ', 'a'.repeat(41), 'a\nb', 'a\rb', '[Atlas]', null, 3, 'a\u2028b']) {
+    assert.equal((await s.request({event:'start',task:'T',agent})).status, 400);
+  }
+  assert.equal(s.messages.length, 0);
+  const bad = signReceipt({id:'a',task:'T',startedAt:1000,agent:'bad\nname'}, secret);
+  assert.throws(() => readReceipt(bad, secret, 2000));
+});
+test('compact durations omit leading zero units', () => {
+  assert.equal(duration(0), '0s');
+  assert.equal(duration(32000), '32s');
+  assert.equal(duration(134000), '2m 14s');
+  assert.equal(duration(3600000), '1h 0m 0s');
 });

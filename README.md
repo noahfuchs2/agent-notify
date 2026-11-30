@@ -36,7 +36,7 @@ pauschal den Schutz anderer vertraulicher Projekte abschalten.
 
 - `GET /api/ping`: öffentliches `OK`, ohne Seiteneffekte.
 - `POST /api/notify`: `Authorization: Bearer <NOTIFY_ACCESS_KEY>` und JSON-Body.
-- Start: `{"event":"start","task":"Kurzbeschreibung"}` (max. 200 Zeichen).
+- Start: `{"event":"start","task":"Kurzbeschreibung","agent":"🔵 Atlas"}` (max. 200 Zeichen).
 - Antwort: Text mit `OK startedAt=…` und `receipt=…` auf eigener Zeile.
 - Ende: `{"event":"end","receipt":"BELEG","summary":"Satz eins. Satz zwei."}`.
   Zusammenfassung max. 1200 Zeichen; zwei Sätze sind eine Agenten-Konvention,
@@ -45,7 +45,7 @@ pauschal den Schutz anderer vertraulicher Projekte abschalten.
 - Fehler: 400 ungültige Eingabe/Beleg, 401 falscher Schlüssel, 405 Methode,
   503 fehlende Konfiguration, 502 Telegram fehlgeschlagen oder Versand unklar.
 
-Der Server signiert Startzeit, Aufgabe und ID mit HMAC-SHA256. Belege gelten
+Der Server signiert Agentenname, Startzeit, Aufgabe und ID mit HMAC-SHA256. Belege gelten
 maximal sieben Tage. Beide Zeitpunkte werden vor dem jeweiligen Telegram-Aufruf
 erfasst. Gemessen wird verstrichene Gesamtzeit einschließlich Wartezeiten, nicht
 aktive Rechenzeit. Schlüsselrotation macht alte Belege ungültig.
@@ -56,7 +56,7 @@ aktive Rechenzeit. Schlüsselrotation macht alte Belege ungültig.
 `ALLOW_AGENT_GET=true` akzeptiert `/api/notify` GET mit diesen URL-Parametern:
 
 ```text
-/api/notify?event=start&key=ZUGRIFFSSCHLUESSEL&task=URL_KODIERTE_AUFGABE
+/api/notify?event=start&key=ZUGRIFFSSCHLUESSEL&agent=URL_KODIERTER_NAME&task=URL_KODIERTE_AUFGABE
 /api/notify?event=end&key=ZUGRIFFSSCHLUESSEL&receipt=START_BELEG&summary=URL_KODIERTE_ZWEI_SAETZE
 ```
 
@@ -95,8 +95,26 @@ Telegram-Bot-Token im Chat oder in einer URL teilen.
 oder Zugangsdaten nötig. Optional `npx vercel dev` für lokale Vorschau (Vercel-
 Anmeldung/Projektverknüpfung ggf. nötig). Keine Runtime-Abhängigkeiten.
 
-## Nachrichtenformat
+## Nachrichtenformat und Agentenname
 
-Start: `⏳ Gestartet: Aufgabe`. Ende: `✅ Fertig: Aufgabe`, darunter die Dauer
-und die kurze Zusammenfassung. Keine IDs oder technischen Zeitstempel in Telegram;
-die API-Antworten und signierten Belege bleiben für die Zeitmessung unverändert.
+```text
+[🔵 Atlas] ⏳ Start
+Login-Seite überarbeiten
+
+[🔵 Atlas] ✅ Fertig · 2m 14s
+Login-Seite überarbeiten
+
+Login-Seite überarbeitet. Alle Tests erfolgreich.
+```
+
+`agent` ist beim Start optional (Standard: `Agent`). Maximal 40 Zeichen inklusive
+Emoji, nicht leer, keine Steuerzeichen, Zeilentrenner oder eckigen Klammern.
+Name und Farbe pro Chat beibehalten; parallele Chats unterschiedlich benennen.
+Beim Ende zählt ausschließlich der Name aus dem signierten Beleg. Alte Belege
+ohne Namen bleiben gültig und erscheinen als `[Agent]`.
+
+Keine IDs oder technischen Zeitstempel in Telegram. Die Aufgabenzeile bleibt
+auch am Ende erhalten, damit parallele Aufgaben desselben Agenten zuzuordnen sind.
+
+**Kopierbare Prompt-Vorlage:** [docs/agent-prompt.md](docs/agent-prompt.md).
+Der Schlüssel bleibt ein Platzhalter und wird nicht im Repository gespeichert.
