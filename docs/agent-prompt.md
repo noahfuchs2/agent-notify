@@ -17,7 +17,14 @@ Keine Zeilenumbrüche oder eckigen Klammern; die App ergänzt die Klammern.
 2. Bewahre den vollständigen receipt-Wert aus der Antwort unverändert auf.
    Er enthält bereits deinen Namen und die Startzeit.
 
-3. Rufe nach Abschluss, vor deiner finalen Antwort, auf:
+3. Wenn du für diese Aufgabe eine Antwort oder Entscheidung von mir brauchst,
+   rufe vor deiner Rückfrage auf:
+   /api/notify?event=feedback&key=<KEY>&receipt=<BELEG>&message=<KONKRETE_KURZE_RUECKFRAGE>
+   Stelle die Frage auch im Chat. Telegram ist nur die Benachrichtigung;
+   meine Antwort erhältst du im Agenten-Chat. Behalte denselben Beleg für
+   den späteren Abschluss. Die Wartezeit zählt zur Gesamtdauer.
+
+4. Rufe nach Abschluss, vor deiner finalen Antwort, auf:
    /api/notify?event=end&key=<KEY>&receipt=<BELEG>&summary=<ZWEI_KURZE_SAETZE>
 
 Kodiere jeden Parameterwert einzeln korrekt als URL-Komponente,

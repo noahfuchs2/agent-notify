@@ -85,3 +85,24 @@ test('website prompt matches reusable template and retains manually assigned nam
   assert.match(p.nodes['prompt-text'].textContent, /Dein Benachrichtigungsname: ☀️ BOB/);
   assert.doesNotMatch(p.nodes['prompt-text'].textContent, /private-key-never-copy/);
 });
+
+test('feedback sends a question without clearing the receipt', async () => {
+  let payload;
+  const p = page(async (url,options) => {payload=JSON.parse(options.body);return {ok:true,status:200,text:async()=>'OK feedbackAt=1500\n'};});
+  p.nodes.receipt.value='original-receipt';
+  p.nodes.question.value='Welche Variante?';
+  await p.run("send('feedback')");
+  assert.equal(payload.event,'feedback');
+  assert.equal(payload.message,'Welche Variante?');
+  assert.equal(p.nodes.receipt.value,'original-receipt');
+  assert.match(p.nodes.result.textContent,/Rückfrage von Telegram angenommen/);
+  assert.equal(p.nodes.feedback.disabled,false);
+});
+test('feedback blocks empty questions without a network request', async () => {
+  let calls=0;
+  const p=page(async()=>{calls++;});
+  p.nodes.receipt.value='receipt';
+  await p.run("send('feedback')");
+  assert.equal(calls,0);
+  assert.match(p.nodes.result.textContent,/Rückfrage eingeben/);
+});

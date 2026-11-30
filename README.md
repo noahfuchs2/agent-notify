@@ -2,7 +2,11 @@
 
 Dependency-free Vercel-App für Telegram-Start-/Endmeldungen und die gesamte
 verstrichene Zeit dazwischen. Mit deutscher Testoberfläche und signierten
-Start-Belegen; ohne Datenbank oder GitHub Actions.
+Start-Belegen; ohne Datenbank oder GitHub Actions. Lizenziert unter [MIT](LICENSE).
+
+![Agent Notify Website mit Telegram-Vorschau, Einrichtung, Testkonsole und Prompt-Vorlage](docs/images/website.png)
+
+_Echter Browser-Screenshot mit Beispieldaten und leerem Schlüsselfeld._
 
 ## Eigene Instanz statt gemeinsamem Dienst
 
@@ -59,6 +63,10 @@ pauschal den Schutz anderer vertraulicher Projekte abschalten.
 - Ende: `{"event":"end","receipt":"BELEG","summary":"Satz eins. Satz zwei."}`.
   Zusammenfassung max. 1200 Zeichen; zwei Sätze sind eine Agenten-Konvention,
   keine automatische sprachliche Prüfung.
+- Rückfrage: `{"event":"feedback","receipt":"BELEG","message":"Welche Variante soll ich umsetzen?"}`.
+  Nachricht erforderlich, maximal 1200 Zeichen. Antwort: `OK feedbackAt=…`.
+  Name und Aufgabe stammen aus dem Beleg. Die Rückfrage beendet die Aufgabe
+  nicht: denselben Beleg für weitere Rückfragen und das Ende aufbewahren.
 - End-Antwort: `OK durationMs=…` und `endedAt=…`.
 - Fehler: 400 ungültige Eingabe/Beleg, 401 falscher Schlüssel, 405 Methode,
   503 fehlende Konfiguration, 502 Telegram fehlgeschlagen oder Versand unklar.
@@ -75,6 +83,7 @@ aktive Rechenzeit. Schlüsselrotation macht alte Belege ungültig.
 
 ```text
 /api/notify?event=start&key=ZUGRIFFSSCHLUESSEL&agent=URL_KODIERTER_NAME&task=URL_KODIERTE_AUFGABE
+/api/notify?event=feedback&key=ZUGRIFFSSCHLUESSEL&receipt=START_BELEG&message=URL_KODIERTE_RUECKFRAGE
 /api/notify?event=end&key=ZUGRIFFSSCHLUESSEL&receipt=START_BELEG&summary=URL_KODIERTE_ZWEI_SAETZE
 ```
 
@@ -116,7 +125,7 @@ Anmeldung/Projektverknüpfung ggf. nötig). Keine Runtime-Abhängigkeiten.
 ## Benachrichtigungston
 
 Startmeldungen werden serverseitig mit Telegrams `disable_notification: true`
-versendet, also still. Endmeldungen verwenden `disable_notification: false`
+versendet, also still. Endmeldungen und Rückfragen verwenden `disable_notification: false`
 und damit die normalen Benachrichtigungseinstellungen des Chats. Ein Ton oder
 Vibration bei Abschluss ist nicht garantiert: Stummgeschaltete Chats,
 Nicht-stören-Modus und die Geräte-/Telegram-Einstellungen bleiben maßgeblich.
@@ -128,6 +137,11 @@ Keine neuen Umgebungsvariablen oder Prompt-Parameter erforderlich.
 ```text
 [🔵 Atlas] ⏳ Start
 Login-Seite überarbeiten
+
+[🔵 Atlas] ❓ Braucht Rückmeldung
+Login-Seite überarbeiten
+
+Welche Designvariante soll ich umsetzen?
 
 [🔵 Atlas] ✅ Fertig · 2m 14s
 Login-Seite überarbeiten
@@ -146,3 +160,16 @@ auch am Ende erhalten, damit parallele Aufgaben desselben Agenten zuzuordnen sin
 
 **Kopierbare Prompt-Vorlage:** [docs/agent-prompt.md](docs/agent-prompt.md).
 Der Schlüssel bleibt ein Platzhalter und wird nicht im Repository gespeichert.
+
+## Rückfragen beantworten
+
+Telegram meldet nur, dass der Agent dich braucht. Antworte im ursprünglichen
+Agenten-Chat; es gibt keine Rückleitung von Telegram zum Agenten. Die Wartezeit
+zählt zur Gesamtdauer. Der Beleg wird durch Rückfragen nicht verlängert und gilt
+weiterhin maximal sieben Tage ab Start. Der Typ wird vom Agenten aktiv ausgelöst,
+nicht automatisch erkannt. Website- und Repository-Prompt enthalten den Aufruf.
+
+## Lizenz
+
+[MIT](LICENSE) · Copyright (c) 2026 noahfuchs2. Nutzung, Änderung und Weitergabe
+sind gemäß Lizenz gestattet; Copyright- und Lizenzhinweis müssen erhalten bleiben.

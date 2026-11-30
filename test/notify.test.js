@@ -112,3 +112,40 @@ test('GET starts are silent and GET ends use normal notifications', async () => 
   assert.equal(end.status, 200);
   assert.deepEqual(s.messages.map(message => message.disable_notification), [true, false]);
 });
+
+test('feedback uses signed identity, normal notification and preserves original timing', async () => {
+  const s = setup();
+  const receipt = signReceipt({id:'a',task:'Website',agent:'🟣 Nova',startedAt:1000}, secret);
+  const feedback = await s.request({event:'feedback',receipt,message:'Welche Variante?',agent:'Override'});
+  assert.equal(feedback.status, 200);
+  assert.match(feedback.body, /OK feedbackAt=100000/);
+  assert.equal(s.messages[0].text, '[🟣 Nova] ❓ Braucht Rückmeldung\nWebsite\n\nWelche Variante?');
+  assert.equal(s.messages[0].disable_notification, false);
+  assert.equal(s.messages[0].parse_mode, undefined);
+  const end = await s.request({event:'end',receipt,summary:'Done. Tested.'});
+  assert.equal(end.status, 200);
+  assert.match(end.body, /durationMs=99000/);
+});
+test('feedback validates message and receipt before delivery', async () => {
+  const s = setup();
+  const receipt = signReceipt({id:'a',task:'T',startedAt:1000}, secret);
+  for (const message of ['', ' ', null, 12, 'a'.repeat(1201)]) {
+    assert.equal((await s.request({event:'feedback',receipt,message})).status, 400);
+  }
+  for (const invalid of ['bad', signReceipt({id:'a',task:'T',startedAt:100001},secret)]) {
+    assert.equal((await s.request({event:'feedback',receipt:invalid,message:'Question?'})).status, 400);
+  }
+  assert.equal((await s.request({event:'feedback',receipt,message:'Question?'},'POST','bad')).status, 401);
+  assert.equal(s.messages.length, 0);
+});
+test('GET feedback is supported and Telegram failures are not exposed', async () => {
+  const receipt = signReceipt({id:'a',task:'T',startedAt:1000},secret);
+  const s = setup({env:{...env,ALLOW_AGENT_GET:'true'}});
+  const query = new URLSearchParams({event:'feedback',receipt,message:'Question?',key:secret});
+  assert.equal((await s.request(null,'GET','',`/api/notify?${query}`)).status, 200);
+  assert.match(s.messages[0].text, /^\[Agent\] ❓/);
+  const failing = setup({fetcher:async()=>{throw new Error('secret-token');}});
+  const r = await failing.request({event:'feedback',receipt,message:'Question?'});
+  assert.equal(r.status, 502);
+  assert.doesNotMatch(r.body, /secret-token/);
+});
