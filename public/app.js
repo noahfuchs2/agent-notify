@@ -135,12 +135,21 @@ el('notify').addEventListener('submit', event => { event.preventDefault(); send(
 el('feedback').addEventListener('click', () => send('feedback'));
 el('end').addEventListener('click', () => send('end'));
 ['agent', 'task', 'summary'].forEach(id => el(id).addEventListener('input', refresh));
-el('copy').addEventListener('click', async () => {
+async function copyPrompt(withSecret = false) {
+  if (!validIdentity()) return;
+  const key = el('generator-key').value;
+  if (withSecret && key.length < 32) {
+    el('copy-status').textContent = 'Bitte einen Zugriffsschlüssel mit mindestens 32 Zeichen eingeben.';
+    el('generator-key').focus();
+    return;
+  }
+  const text = withSecret ? makePrompt(el('agent').value.trim()).replace('<AKTUELLEN_KEY_EINSETZEN>', () => key) : el('prompt-text').textContent;
   try {
-    await navigator.clipboard.writeText(el('prompt-text').textContent);
-    el('copy-status').textContent = 'Kopiert! Schlüssel und Aufgabe erst privat ergänzen. GET-Modus muss aktiviert sein.';
+    await navigator.clipboard.writeText(text);
+    el('copy-status').textContent = withSecret ? 'Mit Schlüssel kopiert. Die Zwischenablage und der Agenten-Chat enthalten jetzt dein Secret.' : 'Vorlage ohne Schlüssel kopiert. Schlüssel und Aufgabe privat ergänzen.';
   } catch {
-    el('copy-status').textContent = 'Kopieren nicht möglich. Die Vorlage rechts markieren und manuell kopieren.';
+    el('copy-status').textContent = withSecret ? 'Kopieren fehlgeschlagen. Kein Schlüssel in der Vorschau angezeigt. Bitte erneut per Button versuchen.' : 'Kopieren nicht möglich. Die Vorlage rechts markieren und manuell kopieren.';
+    if (withSecret) return;
     el('prompt-text').focus();
     const selection = window.getSelection();
     const range = document.createRange();
@@ -148,7 +157,9 @@ el('copy').addEventListener('click', async () => {
     selection.removeAllRanges();
     selection.addRange(range);
   }
-});
+}
+el('copy').addEventListener('click', () => copyPrompt(false));
+el('copy-secret').addEventListener('click', () => copyPrompt(true));
 el('ping').addEventListener('click', async () => {
   el('ping').disabled = true;
   try {
@@ -159,4 +170,97 @@ el('ping').addEventListener('click', async () => {
   } catch { status('Instanz nicht erreichbar. Verbindung und Deployment prüfen.', 'error'); }
   finally { el('ping').disabled = false; }
 });
+
+const STORAGE = 'agent-notify.preferences.v1';
+let favorites = [];
+function validIdentity() {
+  const name = el('agent').value;
+  if (!name.trim() || name.length > 40 || /[\p{Cc}\p{Zl}\p{Zp}\[\]]/u.test(name)) {
+    el('copy-status').textContent = 'Bitte einen Namen mit maximal 40 Zeichen ohne Klammern oder Zeilenumbrüche wählen.';
+    return false;
+  }
+  return true;
+}
+function renderFavorites() {
+  el('favorites').replaceChildren(new Option('Favorit auswählen …', ''));
+  favorites.forEach(name => el('favorites').add(new Option(name, name)));
+}
+function persistPreferences() {
+  try {
+    const data = { favorites };
+    if (el('remember-key').checked) data.key = el('generator-key').value;
+    window.localStorage.setItem(STORAGE, JSON.stringify(data));
+    el('storage-status').textContent = el('remember-key').checked ? 'Schlüssel und Favoriten werden nur in diesem Browser gespeichert.' : 'Nur Favoriten gespeichert. Schlüssel wird nicht dauerhaft gespeichert.';
+  } catch {
+    el('storage-status').textContent = 'Browser-Speicher nicht verfügbar. Eingaben funktionieren nur bis zum Neuladen; bestehende Daten konnten möglicherweise nicht geändert werden.';
+  }
+}
+function syncIdentity() {
+  el('agent').value = [el('emoji').value, el('agent-name').value.trim()].filter(Boolean).join(' ');
+  refresh();
+}
+function splitIdentity() {
+  const value = el('agent').value.trim();
+  const options = Array.from(el('emoji').options).map(option => option.value).filter(Boolean);
+  const emoji = options.find(option => value.startsWith(option + ' '));
+  el('emoji').value = emoji || '';
+  el('agent-name').value = emoji ? value.slice(emoji.length).trim() : value;
+}
+el('emoji').addEventListener('change', syncIdentity);
+el('agent-name').addEventListener('input', syncIdentity);
+el('agent').addEventListener('input', splitIdentity);
+for (const id of ['key', 'generator-key']) {
+  el(id).addEventListener('input', () => {
+    el(id === 'key' ? 'generator-key' : 'key').value = el(id).value;
+    if (el('remember-key').checked) persistPreferences();
+  });
+}
+el('remember-key').addEventListener('change', persistPreferences);
+el('save-favorite').addEventListener('click', () => {
+  if (!validIdentity()) return;
+  const name = el('agent').value.trim();
+  if (!favorites.includes(name)) favorites.push(name);
+  favorites = favorites.slice(-30);
+  renderFavorites();
+  el('favorites').value = name;
+  persistPreferences();
+});
+el('favorites').addEventListener('change', () => {
+  if (!favorites.includes(el('favorites').value)) return;
+  el('agent').value = el('favorites').value;
+  splitIdentity();
+  refresh();
+});
+el('delete-favorite').addEventListener('click', () => {
+  favorites = favorites.filter(name => name !== el('favorites').value);
+  renderFavorites();
+  persistPreferences();
+});
+el('clear-local').addEventListener('click', () => {
+  // Clear only this app's data, never other same-origin storage.
+  try {
+    window.localStorage.removeItem(STORAGE);
+    el('storage-status').textContent = 'Lokale Daten gelöscht. Bereits kopierte Prompts und Zwischenablagen werden dadurch nicht gelöscht.';
+  } catch {
+    el('storage-status').textContent = 'Speicher nicht erreichbar. Bitte Website-Daten in deinen Browser-Einstellungen löschen.';
+  }
+  favorites = [];
+  renderFavorites();
+  el('remember-key').checked = false;
+  el('key').value = el('generator-key').value = '';
+});
+try {
+  const raw = window.localStorage.getItem(STORAGE);
+  const data = raw ? JSON.parse(raw) : {};
+  if (Array.isArray(data?.favorites)) favorites = data.favorites.filter(name => typeof name === 'string' && name.trim() && name.length <= 40 && !/[\p{Cc}\p{Zl}\p{Zp}\[\]]/u.test(name)).slice(0, 30);
+  if (typeof data?.key === 'string' && data.key.length >= 32 && data.key.length <= 4096) {
+    el('key').value = el('generator-key').value = data.key;
+    el('remember-key').checked = true;
+    el('storage-status').textContent = 'Gespeicherten Zugriffsschlüssel aus diesem Browser geladen.';
+  }
+} catch {
+  el('storage-status').textContent = 'Gespeicherte Daten nicht lesbar oder Speicher gesperrt. Ohne Speicherung fortfahren oder lokale Daten löschen.';
+}
+renderFavorites();
+splitIdentity();
 refresh();

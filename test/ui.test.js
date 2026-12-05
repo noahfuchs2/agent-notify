@@ -5,8 +5,10 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
-function page(fetcher) {
+function page(fetcher, stored = new Map()) {
   const nodes = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, {
+    options: [{value:'🔵'},{value:'🎶'},{value:''}], checked: false,
+    replaceChildren(...options) { this.options = options; this.value = ''; }, add(option) { this.options.push(option); },
     value: '', textContent: '', dataset: {}, disabled: false, events: {},
     addEventListener(name, fn) { this.events[name] = fn; },
     reportValidity() { return true; },
@@ -19,12 +21,13 @@ function page(fetcher) {
   const copied = [];
   const context = vm.createContext({
     document: {getElementById: id => nodes[id]},
-    window: {location:{origin:'https://my-own-instance.example'},confirm:()=>true},
+    Option: function(text, value) { this.text = text; this.value = value; },
+    window: {localStorage:{getItem:k=>stored.get(k) ?? null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)},location:{origin:'https://my-own-instance.example'},confirm:()=>true},
     navigator: {clipboard:{writeText: async value => { copied.push(value); }}},
     fetch:fetcher, AbortSignal,
   });
   vm.runInContext(source, context);
-  return {nodes, copied, async run(code) { await vm.runInContext(code, context); }};
+  return {nodes, copied, stored, async run(code) { await vm.runInContext(code, context); }};
 }
 
 test('preview uses text, prompt uses own origin and excludes entered key', async () => {
@@ -105,4 +108,65 @@ test('feedback blocks empty questions without a network request', async () => {
   await p.run("send('feedback')");
   assert.equal(calls,0);
   assert.match(p.nodes.result.textContent,/Rückfrage eingeben/);
+});
+
+test('secret copying is explicit and never changes preview or saves by default', async () => {
+  const p = page();
+  const key = 'special-key-32-characters-at-least-$&<KEY>';
+  p.nodes['generator-key'].value = key;
+  await p.nodes['generator-key'].events.input();
+  assert.equal(p.nodes.key.value, key);
+  assert.equal(p.stored.size, 0);
+  await p.nodes['copy-secret'].events.click();
+  assert.ok(p.copied[0].includes(`Zugriffsschlüssel: ${key}`));
+  assert.ok(!p.nodes['prompt-text'].textContent.includes(key));
+  await p.nodes.copy.events.click();
+  assert.ok(!p.copied[1].includes(key));
+});
+test('opt-in key persistence reloads and opting out removes stored secret', async () => {
+  const p = page();
+  const key = 'persistent-test-key-at-least-32-characters';
+  p.nodes['generator-key'].value = key;
+  p.nodes['remember-key'].checked = true;
+  await p.nodes['remember-key'].events.change();
+  const loaded = page(undefined, p.stored);
+  assert.equal(loaded.nodes['generator-key'].value, key);
+  assert.equal(loaded.nodes.key.value, key);
+  assert.equal(loaded.nodes['remember-key'].checked, true);
+  loaded.nodes['remember-key'].checked = false;
+  await loaded.nodes['remember-key'].events.change();
+  assert.ok(![...p.stored.values()].join('').includes(key));
+  assert.equal(page(undefined, p.stored).nodes['generator-key'].value, '');
+});
+test('emoji name favorites persist and clear only app-owned data', async () => {
+  const p = page();
+  p.nodes.emoji.value = '🎶';
+  p.nodes['agent-name'].value = 'BRAIN MUSIC';
+  await p.nodes['agent-name'].events.input();
+  assert.equal(p.nodes.agent.value, '🎶 BRAIN MUSIC');
+  await p.nodes['save-favorite'].events.click();
+  await p.nodes['save-favorite'].events.click();
+  assert.equal(p.nodes.favorites.options.length, 2);
+  const loaded = page(undefined, p.stored);
+  loaded.nodes.favorites.value = '🎶 BRAIN MUSIC';
+  await loaded.nodes.favorites.events.change();
+  assert.match(loaded.nodes['prompt-text'].textContent, /🎶 BRAIN MUSIC/);
+  p.stored.set('unrelated', 'keep');
+  await loaded.nodes['clear-local'].events.click();
+  assert.deepEqual([...p.stored.entries()], [['unrelated', 'keep']]);
+  assert.equal(loaded.nodes.favorites.options.length, 1);
+  assert.equal(loaded.nodes.key.value, '');
+});
+test('blocked or malformed storage does not break generator', async () => {
+  const bad = new Map([['agent-notify.preferences.v1', '{bad json']]);
+  const p = page(undefined, bad);
+  assert.match(p.nodes['storage-status'].textContent, /nicht lesbar/);
+  const blocked = {get(){throw new Error('denied');},set(){throw new Error('denied');}};
+  const q = page(undefined, blocked);
+  q.nodes['generator-key'].value = 'test-key-at-least-32-characters-long';
+  q.nodes['remember-key'].checked = true;
+  await q.nodes['remember-key'].events.change();
+  assert.match(q.nodes['storage-status'].textContent, /nicht verfügbar/);
+  await q.nodes['copy-secret'].events.click();
+  assert.equal(q.copied.length, 1);
 });

@@ -18,13 +18,13 @@ Secrets und den Chat ihres jeweiligen Betreibers. Kopiere keine fremden Secrets.
 2. Den Fork als eigenes Vercel-Projekt importieren und untenstehende Einrichtung
    durchführen. Eigenen Bot, Chat und Zugriffsschlüssel verwenden.
 3. Auf der Startseite testen und die Prompt-Vorlage kopieren. Sie setzt automatisch
-   die URL deiner Instanz ein, aber **niemals** den eingegebenen Zugriffsschlüssel.
+   die URL deiner Instanz ein, und bietet eine Vorlage ohne Schlüssel oder ausdrücklich einen Prompt mit Schlüssel an.
 4. Für weitere Agenten einen anderen Namen/Farbpunkt wählen. Den Schlüssel nur
    privat einsetzen und den optionalen GET-Modus bewusst aktivieren.
 
 Die Oberfläche zeigt eine als solche markierte Beispielvorschau, eine POST-
 Testkonsole, einen Ping-Test und eine kopierbare Agenten-Vorlage. Es gibt kein
-Tracking, keine externen Schriftarten und keine dauerhafte Browser-Speicherung.
+Tracking, keine externen Schriftarten und optionale lokale Browser-Speicherung (siehe unten).
 
 ## Deployment und Einrichtung
 
@@ -49,7 +49,7 @@ Tracking, keine externen Schriftarten und keine dauerhafte Browser-Speicherung.
    (Production/Preview) auswählen. Keine Zugangsdaten ins Repository schreiben.
 5. Startseite öffnen, Zugriffsschlüssel ins Passwortfeld eintragen, **Start
    senden**, etwas warten, dann **Ende senden**. Zwei Nachrichten sollten ankommen.
-   Die Seite merkt sich Schlüssel und Beleg nur bis zum Neuladen.
+   Der Beleg bleibt nur bis zum Neuladen; der Schlüssel nur bei aktivierter Merken-Option darüber hinaus.
 
 Der Ping und ggf. Agenten-GET müssen ohne Vercel-Login erreichbar sein. Nicht
 pauschal den Schutz anderer vertraulicher Projekte abschalten.
@@ -203,3 +203,32 @@ nicht automatisch erkannt. Website- und Repository-Prompt enthalten den Aufruf.
 
 [MIT](LICENSE) · Copyright (c) 2026 noahfuchs2. Nutzung, Änderung und Weitergabe
 sind gemäß Lizenz gestattet; Copyright- und Lizenzhinweis müssen erhalten bleiben.
+
+## Lokaler Prompt-Generator
+
+Im Abschnitt „Prompt“ Emoji und Namen auswählen, optional als lokalen Favoriten
+speichern und den Zugriffsschlüssel eingeben. Schlüssel und Namensfeld sind mit
+der Testkonsole synchronisiert. Unterstützt werden bis zu 30 Namensfavoriten.
+
+- **Vorlage ohne Schlüssel kopieren** behält den Platzhalter.
+- **Prompt mit Schlüssel kopieren** setzt den Schlüssel nur für den expliziten
+  Kopiervorgang ein; die sichtbare Vorschau bleibt ohne Secret. Danach stehen der
+  Schlüssel in der Zwischenablage und beim Einfügen im Agenten-Chat.
+- **Auf diesem Gerät merken** ist standardmäßig aus. Erst durch Aktivierung
+  wird der Schlüssel in `localStorage` unter `agent-notify.preferences.v1`
+  gespeichert. Namensfavoriten werden bei „Als Favorit speichern“ lokal abgelegt.
+- Deaktivieren der Option entfernt den Schlüssel aus den gespeicherten Einstellungen.
+  **Lokale Daten löschen** entfernt den App-Eintrag, leert beide Schlüsselfelder
+  und die Favoriten. Andere Website-Daten, alte Chats und Zwischenablagen werden
+  nicht gelöscht. Bereits offene andere Tabs ggf. neu laden oder schließen.
+
+Speicherung ist pro Browserprofil und Origin, nicht geräteübergreifend. Ein
+privates Browserfenster oder gesperrter Speicher kann die Speicherung verhindern;
+die Oberfläche meldet das und bleibt ohne Speicherung nutzbar.
+
+**Kein Passworttresor:** Der Schlüssel liegt unverschlüsselt im Browser-Speicher.
+JavaScript derselben Website (auch manipuliertes) und Personen mit Zugriff auf
+das Browserprofil können ihn lesen. Ausschließlich den eingeschränkten
+`NOTIFY_ACCESS_KEY` verwenden, niemals den Telegram-Bot-Token. Kopieren allein
+sendet nichts ans Backend. Die Merken-Option ist nur für vertrauenswürdige eigene
+Geräte gedacht. Bei Verdacht auf Missbrauch den serverseitigen Schlüssel rotieren.
