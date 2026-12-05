@@ -170,3 +170,17 @@ test('blocked or malformed storage does not break generator', async () => {
   await q.nodes['copy-secret'].events.click();
   assert.equal(q.copied.length, 1);
 });
+
+test('empty favorites explain saving and enable selection only after first save', async () => {
+  const p=page();
+  assert.equal(p.nodes.favorites.disabled,true);
+  assert.equal(p.nodes['delete-favorite'].disabled,true);
+  assert.match(p.nodes['favorites-help'].textContent,/Noch keine Favoriten/);
+  await p.nodes['save-favorite'].events.click();
+  assert.equal(p.nodes.favorites.disabled,false);
+  assert.equal(p.nodes['delete-favorite'].disabled,false);
+  assert.match(p.nodes['favorites-help'].textContent,/Atlas.*Favorit/);
+  await p.nodes['delete-favorite'].events.click();
+  assert.equal(p.nodes.favorites.disabled,true);
+  assert.equal(p.nodes['delete-favorite'].disabled,true);
+});

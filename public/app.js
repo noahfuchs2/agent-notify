@@ -182,7 +182,10 @@ function validIdentity() {
   return true;
 }
 function renderFavorites() {
-  el('favorites').replaceChildren(new Option('Favorit auswählen …', ''));
+  el('favorites').replaceChildren(new Option(favorites.length ? 'Favorit auswählen …' : 'Noch keine Favoriten', ''));
+  el('favorites').disabled = favorites.length === 0;
+  el('delete-favorite').disabled = true;
+  el('favorites-help').textContent = favorites.length ? `${favorites.length} gespeicherte Namen – wähle einen für deinen nächsten Chat.` : 'Noch keine Favoriten. Lege oben Emoji und Namen fest und klicke auf „★ Als Favorit speichern“.';
   favorites.forEach(name => el('favorites').add(new Option(name, name)));
 }
 function persistPreferences() {
@@ -223,9 +226,12 @@ el('save-favorite').addEventListener('click', () => {
   favorites = favorites.slice(-30);
   renderFavorites();
   el('favorites').value = name;
+  el('delete-favorite').disabled = false;
+  el('favorites-help').textContent = `„${name}“ ist als Favorit hinterlegt.`;
   persistPreferences();
 });
 el('favorites').addEventListener('change', () => {
+  el('delete-favorite').disabled = !favorites.includes(el('favorites').value);
   if (!favorites.includes(el('favorites').value)) return;
   el('agent').value = el('favorites').value;
   splitIdentity();
