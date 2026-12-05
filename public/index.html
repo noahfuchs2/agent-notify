@@ -77,8 +77,14 @@
 <label class="check-label"><input id="remember-key" type="checkbox"> Auf diesem Gerät merken (optional)</label>
 <p class="help">Nur dein Benachrichtigungs-Key, niemals der Bot-Token. Browser-Speicher ist unverschlüsselt und kein Passworttresor: Website-Skripte und Personen mit Zugriff auf dein Browserprofil können ihn lesen.</p>
 <div class="identity-fields"><div><label for="emoji">Emoji</label><select id="emoji"><option>🔵</option><option>🟣</option><option>🟠</option><option>🟢</option><option>🎶</option><option>🤑</option><option>☀️</option><option>🎨</option><option>🛠️</option><option>📊</option><option value="">Ohne</option></select></div><div><label for="agent-name">Name</label><input id="agent-name" maxlength="40" value="Atlas" placeholder="BRAIN MUSIC"></div></div>
-<div class="favorite-actions"><button id="save-favorite" type="button" class="link-button">+ Als Favorit speichern</button><button id="delete-favorite" type="button" class="link-button">Ausgewählten Favoriten löschen</button></div>
-<label for="favorites">Lokale Namensfavoriten</label><select id="favorites"><option value="">Favorit auswählen …</option></select>
+<div class="favorites-box" aria-labelledby="favorites-title">
+<h3 id="favorites-title">Deine Agenten-Favoriten</h3>
+<p class="help">Emoji und Namen oben festlegen und hier speichern. Beim nächsten Chat reicht dann ein Klick auf deinen Favoriten.</p>
+<div class="favorite-actions"><button id="save-favorite" type="button" class="button primary">★ Als Favorit speichern</button></div>
+<label for="favorites">Gespeicherten Namen auswählen</label><select id="favorites" aria-describedby="favorites-help"><option value="">Noch keine Favoriten</option></select>
+<p id="favorites-help" class="help" role="status" aria-live="polite">Speichere zuerst einen Namen mit dem Button oben.</p>
+<button id="delete-favorite" type="button" class="link-button remove-favorite" disabled>Ausgewählten Favoriten löschen</button>
+</div>
 <p id="storage-status" class="help" role="status" aria-live="polite">Schlüssel wird standardmäßig nicht gespeichert.</p>
 <div class="generator-actions"><button id="copy-secret" type="button" class="button primary">Prompt mit Schlüssel kopieren</button>
 <button id="copy" type="button" class="button secondary">Vorlage ohne Schlüssel kopieren <span aria-hidden="true">⧉</span></button></div><button id="clear-local" class="link-button clear-local" type="button">Lokale Daten löschen</button></div><p class="help" id="copy-status" role="status" aria-live="polite">Vorschau und Vorlage bleiben ohne Schlüssel. „Mit Schlüssel“ legt ihn in die Zwischenablage und später in den Agenten-Chat.</p></div><div class="prompt-preview"><div class="code-heading"><span class="tiny-dot"></span> AGENT-PROMPT.MD</div><pre id="prompt-text" tabindex="0" aria-label="Kopierbare Prompt-Vorlage"></pre></div></div>
